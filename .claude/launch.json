@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "juego", "runtimeExecutable": "python", "runtimeArgs": ["-m", "http.server", "5010", "-d", "public"], "port": 5010 }
+  ]
+}

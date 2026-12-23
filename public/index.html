@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="es-AR"><head><meta charset="utf-8">
+<title>Tajo estelar</title>
+<meta name="claude:search" content="Juego de trivia en español sobre Star Wars para el celular. La persona agarra una espada de luz con el dedo o el mouse y corta el panel que tiene la respuesta correcta. De fondo hay una batalla en la nieve. Trivia con doce escenas y una pregunta sobre cada una, tres vidas, tiempo y puntaje. Quiz interactivo de Navidad, amigo invisible, juego de cortar.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#b4cbea"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@600;700&display=swap">
+<link rel="preload" as="image" href="fondo.jpg">
+<style>
+:root{color-scheme:light;--tinta:#12263f;--cian:#1fc4cc;
+ --visor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='100'%3E%3Cpath d='M14 5H106L115 14V34L111 38V62L115 66V86L106 95H14L5 86V66L9 62V38L5 34V14Z' fill='%23e4f0f9' fill-opacity='.86' stroke='%23fff' stroke-width='2.5'/%3E%3Cpath d='M14 1.5H44M76 1.5H106L118.5 14V32M118.5 68V86L106 98.500H76M44 98.500H14L1.500 86V68M1.500 32V14L14 1.500' fill='none' stroke='%23fff' stroke-opacity='.75' stroke-width='1.500'/%3E%3Cpath d='M14 24V18L18 14H25M95 14H102L106 18V24M106 76V82L102 86H95M25 86H18L14 82V76' fill='none' stroke='%237fa9c4' stroke-width='1.600'/%3E%3C/svg%3E");
+ --boton:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='80'%3E%3ClinearGradient id='m' x2='.4' y2='1'%3E%3Cstop stop-color='%23f1f5f8'/%3E%3Cstop offset='.4' stop-color='%2395a3af'/%3E%3Cstop offset='.6' stop-color='%23dbe3e9'/%3E%3Cstop offset='1' stop-color='%23808d98'/%3E%3C/linearGradient%3E%3Cpath d='M12 1H108L119 12V68L108 79H12L1 68V12Z' fill='url(%23m)' stroke='%2335414c'/%3E%3Cpath d='M15 7H105L113 15V65L105 73H15L7 65V15Z' fill='%230c4a55' stroke='%2300e5ee' stroke-opacity='.35' stroke-width='5'/%3E%3Cpath d='M15 7H105L113 15V65L105 73H15L7 65V15Z' fill='none' stroke='%2347f0f2' stroke-width='1.800'/%3E%3C/svg%3E")}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:#b4cbea;color:var(--tinta)}
+body{font:600 18px/1.4 Barlow,system-ui,sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+.jugando canvas.mouse{cursor:none}
+[hidden]{display:none!important}
+h1,h2,.pts{font-weight:700;margin:0}
+button{font-family:inherit}button:focus-visible{outline:3px solid var(--tinta);outline-offset:3px}
+/* marcador */
+#hud{position:fixed;inset:0 0 auto;margin:auto;max-width:600px;pointer-events:none;
+ padding:calc(10px + env(safe-area-inset-top,0px)) calc(16px + env(safe-area-inset-right,0px)) 0 calc(16px + env(safe-area-inset-left,0px))}
+#fila{min-height:46px;padding-right:58px;display:flex;align-items:center;gap:14px;font-size:20px}
+#vidas{display:flex;gap:7px}#vidas svg{width:20px;height:26px;overflow:visible}#vidas .viva{filter:drop-shadow(0 0 5px #22e3ea)}
+.pts{margin-left:auto;font-size:25px}#moneda{width:22px;margin-left:-8px;overflow:visible;filter:drop-shadow(0 0 5px #35f0f5)}
+#son{position:fixed;z-index:2;top:calc(10px + env(safe-area-inset-top,0px));right:max(16px + env(safe-area-inset-right,0px),50% - 284px);cursor:pointer;width:46px;height:46px;border:2px solid #f6fafd;border-radius:50%;
+ background:radial-gradient(circle at 35% 25%,#fff,#d5e0ea 60%,#a9bccd);box-shadow:0 0 0 1.5px #7f95a9,0 3px 8px #12263f55;color:var(--tinta);display:grid;place-items:center;padding:0}
+#son svg{width:24px}#son[aria-pressed=false] .on{display:none}#son[aria-pressed=true] .off{display:none}
+#t{height:7px;border-radius:4px;background:#5f7f9b80;box-shadow:inset 0 1px 2px #12263f55;margin:8px 0 14px}
+#t i{display:block;height:100%;background:linear-gradient(#7ff5f5,#1fc4cc 60%,#149aa6);border-radius:4px;box-shadow:0 0 9px #27e2ea;transform-origin:left}#t.poco i{background:linear-gradient(#ff9b9b,#e5303f);box-shadow:0 0 9px #ff4b55}
+#hueco{margin-bottom:14px}
+#preg{position:relative;display:grid;place-items:center;min-height:78px;padding:12px 46px;font-size:clamp(20px,5.9vw,27px);line-height:1.14;text-align:center;text-wrap:balance;
+ border:0 solid transparent;border-image:var(--visor) 40 fill/40px;filter:drop-shadow(0 2px 7px #24507a40)}
+#preg::before,#preg::after{content:"";position:absolute;top:50%;width:24px;height:24px;margin-top:-12px;opacity:.65;
+ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234d86a8' stroke-width='1.500'%3E%3Ccircle cx='12' cy='12' r='5'/%3E%3Cpath d='M12 0v9M12 15v9M0 12h9M15 12h9'/%3E%3C/svg%3E")}
+#preg::before{left:17px}#preg::after{right:17px}
+#dato{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(560px,calc(100% - 24px));padding:18px 26px 20px;pointer-events:none;
+ border:0 solid transparent;border-image:var(--visor) 40 fill/40px;filter:drop-shadow(0 3px 10px #12263f66)}
+#dato::before{content:"";position:absolute;inset:6px;background:#f3f9fd;border-radius:10px;z-index:-1}
+#dato b{display:block;font-size:22px;line-height:1.2;color:#077680}#dato.mal b{color:#b81f3c}
+/* pantallas */
+.pantalla{position:fixed;inset:0;overflow:auto;display:grid;align-content:space-between;justify-items:center;text-align:center;gap:20px;pointer-events:none;
+ padding:calc(max(5vh,58px) + env(safe-area-inset-top,0px)) 24px calc(24px + env(safe-area-inset-bottom,0px))}
+#elige{align-content:space-evenly;padding-inline:14px}.pantalla>div{max-width:440px}.pantalla p{margin:10px 0 0;text-wrap:balance}
+h1{font-size:clamp(40px,13vw,64px);line-height:1;letter-spacing:-.01em;text-shadow:0 0 14px #fff,0 0 4px #ffffffb0}
+.b{pointer-events:auto;min-width:210px;padding:19px 38px;border:0 solid transparent;border-image:var(--boton) 24 fill/24px;background:none;color:#fff;font-weight:700;font-size:25px;line-height:1;text-shadow:0 0 10px #35f0f5;filter:drop-shadow(0 4px 7px #12263f60);cursor:pointer}
+.b:hover{filter:drop-shadow(0 0 9px #22e3ea)}.b:active{transform:translateY(3px)}
+.cambiar{pointer-events:auto;border:0;background:none;color:var(--tinta);font-weight:700;font-size:17px;line-height:1;text-decoration:underline;text-underline-offset:4px;padding:16px;margin-top:4px;cursor:pointer}
+small{font-size:14px;display:block;margin-top:2px}
+#sables{display:flex;gap:6px;width:min(450px,100%);pointer-events:auto}
+#sables button{flex:1;position:relative;height:clamp(150px,41vh,330px);padding:0;border:0;background:none;color:#fff;font-weight:700;font-size:18px;cursor:pointer}
+#sables canvas{position:absolute;inset:0;touch-action:manipulation}
+#sables span{position:absolute;inset:auto 0 24px;text-shadow:0 0 6px #000}
+#sables button:hover{filter:brightness(1.15)}#sables button:active{transform:scale(.97)}
+#fin{background:#b4cbeac9;align-content:center}#total{font-size:66px;line-height:1.1}
+#carta{padding:26px 28px;margin-top:18px;user-select:text;border:0 solid transparent;border-image:var(--visor) 40 fill/40px}
+#carta p{margin:0 0 10px}#carta strong{font-weight:700}
+#teclas button{position:fixed;left:-999px}#teclas button:focus{left:16px;bottom:16px;padding:14px;font:inherit;z-index:3}
+/* escena */
+#video{position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none}
+#cine{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;pointer-events:none;color:#fff;
+ padding:calc(20px + env(safe-area-inset-top,0px)) 16px calc(24px + env(safe-area-inset-bottom,0px))}
+#cine.intro #saltar{align-self:flex-end}
+#cine b{font-size:21px;line-height:1.2}
+#saltar,#girado{pointer-events:auto;border:1.5px solid #47f0f2a0;border-radius:9px;min-height:46px;padding:0 24px;background:#0c2a35c0;color:#fff;font-weight:700;font-size:17px;line-height:1;cursor:pointer}
+#girar{position:fixed;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px;background:radial-gradient(circle,#14303f,#08111a 70%);color:#fff}
+#girar svg{width:min(170px,34vh);color:#6ff3f5;filter:drop-shadow(0 0 9px #22e3ea)}#girar h2{max-width:14em;font-size:clamp(22px,6.2vw,30px);line-height:1.15;text-align:center;text-wrap:balance}
+.celu{transform-origin:60px 60px;animation:giro 2.4s ease-in-out infinite}.volver .celu{animation-direction:reverse}
+@keyframes giro{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+@media(prefers-reduced-motion:reduce){.celu{animation:none;transform:rotate(-90deg)}.volver .celu{transform:none}}
+@media(orientation:landscape) and (max-height:520px){#cine{padding:14px max(16px,env(safe-area-inset-right,0px)) 14px max(16px,env(safe-area-inset-left,0px))}#cine b{align-self:flex-start;font-size:18px;text-shadow:0 1px 5px #000;animation:irse .6s 3s forwards}#cine #saltar{align-self:flex-end}}
+/* escena acostada en una pantalla vertical: los controles giran con ella */
+.rotado #cine{inset:auto;left:50%;top:50%;width:100vh;width:100dvh;height:100vw;transform:translate(-50%,-50%) rotate(90deg);padding:16px 22px}
+.rotado #cine b{font-size:18px;text-shadow:0 1px 5px #000;animation:irse .6s 3s forwards}.rotado #son{transform:rotate(90deg)}
+.rotado #cine #saltar{align-self:flex-end}
+@keyframes irse{to{opacity:0}}
+/* volumen */
+#ajustes{width:min(370px,calc(100vw - 28px));border:0 solid transparent;border-image:var(--visor) 40 fill/40px;padding:28px 30px 26px;background:none;color:var(--tinta);user-select:none;-webkit-user-select:none}
+#ajustes::before{content:"";position:absolute;inset:6px;background:#eaf4fb;border-radius:10px;z-index:-1}
+#ajustes::backdrop{background:#0a1826a0}#ajustes h2{margin-bottom:12px;font-size:27px;text-align:center}
+#ajustes label{display:flex;justify-content:space-between;font-weight:700}
+#ajustes input{display:block;width:100%;height:44px;margin:0 0 6px;accent-color:#12a5af;cursor:pointer;touch-action:none}
+#ajustes div{display:flex;gap:10px;margin-top:6px}
+#ajustes button{flex:1;min-height:48px;padding:0 6px;border:1.5px solid #7fa9c4;border-radius:9px;background:#fff;color:var(--tinta);font-weight:700;font-size:17px;line-height:1.2;cursor:pointer}#ajustes #listo{background:#0c4a55;border-color:#22c9d1;color:#fff}
+@media(max-height:639px){#preg{min-height:62px;padding-block:8px}#hueco{margin-bottom:8px}#t{margin:4px 0 10px}}
+@media(max-height:520px){.pantalla{padding-top:20px}h1{font-size:42px}#preg{min-height:0;font-size:20px}}
+</style></head><body>
+<canvas id="c" aria-hidden="true"></canvas>
+<div id="hud" hidden>
+ <div id="fila"><span id="num"></span><span id="vidas" role="img"></span><span class="pts" id="pts">0</span><svg id="moneda" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="6.500" ry="8.500" fill="#dffeff" stroke="#fff" stroke-width="2"/><ellipse cx="12" cy="12" rx="3" ry="5" fill="#8feff3"/><path d="M12 0v2M12 22v2M2 5l2 1.500M22 5l-2 1.500M2 19l2-1.500M22 19l-2-1.500" stroke="#5fe9ee" stroke-width="1.600" stroke-linecap="round"/></svg></div>
+ <div id="t"><i></i></div><div id="hueco"></div><h2 id="preg" aria-live="polite"></h2>
+</div>
+<button id="son" aria-label="Volumen" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="on" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="off" d="m17 9 5 6m0-6-5 6"/></svg></button>
+<dialog id="ajustes" aria-labelledby="tit-aj"><h2 id="tit-aj">Volumen</h2>
+<label for="v-musica">Música <span id="n-musica"></span></label><input type="range" id="v-musica" min="0" max="100" step="5">
+<label for="v-escenas">Escenas <span id="n-escenas"></span></label><input type="range" id="v-escenas" min="0" max="100" step="5">
+<label for="v-efectos">Efectos <span id="n-efectos"></span></label><input type="range" id="v-efectos" min="0" max="100" step="5">
+<div><button id="mudo">Silenciar todo</button><button id="listo">Listo</button></div></dialog>
+<video id="video" playsinline preload="auto" aria-hidden="true" tabindex="-1"></video>
+<div id="cine" hidden><b id="escena"></b><button class="b" id="ver" hidden>Ver escena</button><button id="saltar">Omitir escena</button></div>
+<div id="girar" role="status" hidden><svg viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="celu"><rect x="38" y="20" width="44" height="80" rx="9"/><path d="M55 90h10"/></g></svg><h2 id="giro"></h2><button id="girado"></button></div>
+<div id="teclas" hidden></div>
+<div id="dato" role="status" hidden></div>
+<section class="pantalla" id="elige"><div><h1>Elegí tu sable</h1></div><div id="sables" role="group" aria-label="Elegí tu sable"></div></section>
+<section class="pantalla" id="ini" hidden><div><h1>Tajo estelar</h1><p id="para"></p><p>Mirá la escena, apuntá con el sable y soltá (o hacé clic) para cortar la respuesta.</p></div>
+<div><button class="b" id="jugar">Jugar</button><br><button class="cambiar">Cambiar sable</button><small>Trivia de Star Wars hecha por fans, sin relación oficial con la saga.</small></div></section>
+<section class="pantalla" id="fin" hidden><div><h1 id="rango"></h1><div class="pts" id="total"></div><p id="res"></p>
+<div id="carta"><p id="msj"></p><strong id="firma"></strong></div><p><button class="b" id="otra">Jugar otra vez</button><br><button class="cambiar">Cambiar sable</button></p></div></section>
+<!-- al cambiar un .js, subir el número de v para que nadie se quede con la versión vieja guardada -->
+<script src="preguntas.js?v=4"></script><script src="juego.js?v=8"></script>
+<script type="module" src="firebase.js?v=1"></script>
+</body></html>
