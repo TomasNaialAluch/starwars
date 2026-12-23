@@ -1,0 +1,47 @@
+// EDITÁ ACÁ: a quién va dirigido y el mensaje que aparece al terminar.
+const REGALO = {
+  para: '',                       // por ejemplo 'Juli'
+  mensaje: 'Feliz Navidad. Esta trivia la hizo tu amigo invisible, especialmente para vos.',
+  firma: 'Tu amigo invisible',
+};
+
+// Cada pregunta: n = nivel (1 fácil, 2 media, 3 difícil), p = pregunta,
+// r = respuestas (LA PRIMERA ES LA CORRECTA, el juego las mezcla), d = dato que se muestra después.
+const PREGUNTAS = [
+  {n:1,p:'¿Quién es el padre de Luke Skywalker?',r:['Anakin Skywalker','Obi-Wan Kenobi','Owen Lars','Han Solo'],d:'Anakin pasó a llamarse Darth Vader al caer en el lado oscuro.'},
+  {n:1,p:'¿Cómo se llama la nave de Han Solo?',r:['Halcón Milenario','Tantive IV','Esclavo I','Ejecutor'],d:'Han la pilotea con Chewbacca como copiloto.'},
+  {n:1,p:'¿De qué especie es Chewbacca?',r:['Wookiee','Ewok','Gungan','Hutt'],d:'Los wookiees son altos, peludos y muy longevos.'},
+  {n:1,p:'¿De qué color es el sable de Darth Vader?',r:['Rojo','Azul','Verde','Violeta'],d:'El rojo es el color típico de los Sith.'},
+  {n:1,p:'¿Cuál de estos es un droide de protocolo?',r:['C-3PO','R2-D2','BB-8','K-2SO'],d:'R2-D2 y BB-8 son astromecánicos; K-2SO es de seguridad.'},
+  {n:1,p:'¿Quién creó Star Wars?',r:['George Lucas','Steven Spielberg','J. J. Abrams','Ridley Scott'],d:'Lucas escribió y dirigió la primera película.'},
+  {n:1,p:'¿En qué año se estrenó la primera película?',r:['1977','1975','1980','1983'],d:'Llegó a los cines de Estados Unidos en mayo de 1977.'},
+  {n:1,p:'¿Quién es la melliza de Luke?',r:['Leia','Padmé','Rey','Mon Mothma'],d:'Los separaron al nacer para esconderlos del Imperio.'},
+  {n:1,p:'¿En qué planeta se crió Luke?',r:['Tatooine','Hoth','Naboo','Coruscant'],d:'Es un planeta desértico con dos soles.'},
+  {n:1,p:'¿Quién entrena a Luke en Dagobah?',r:['Yoda','Mace Windu','Qui-Gon Jinn','Conde Dooku'],d:'Yoda se exilió en ese pantano tras la caída de los Jedi.'},
+  {n:1,p:'¿Quiénes ayudan a los rebeldes en la luna de Endor?',r:['Los ewoks','Los jawas','Los porgs','Los tusken'],d:'Pelearon con troncos, piedras y mucho ingenio.'},
+  {n:1,p:'¿Cómo se llama en realidad «Baby Yoda»?',r:['Grogu','Yaddle','Wicket','Babu Frik'],d:'Su nombre se revela en la segunda temporada de The Mandalorian.'},
+  {n:2,p:'¿Qué planeta destruye la primera Estrella de la Muerte?',r:['Alderaan','Hoth','Coruscant','Naboo'],d:'Era el hogar de Leia.'},
+  {n:2,p:'¿En qué material congelan a Han Solo?',r:['Carbonita','Beskar','Kyber','Duracero'],d:'Ocurre en la Ciudad de las Nubes, en Bespin.'},
+  {n:2,p:'¿Quién fue el maestro Jedi de Anakin?',r:['Obi-Wan Kenobi','Mace Windu','Yoda','Ki-Adi-Mundi'],d:'Obi-Wan se lo había prometido a Qui-Gon.'},
+  {n:2,p:'¿Quién es la reina de Naboo en el Episodio I?',r:['Padmé Amidala','Leia Organa','Mon Mothma','Satine Kryze'],d:'Después de reinar, fue senadora.'},
+  {n:2,p:'¿Cuál es el planeta de los wookiees?',r:['Kashyyyk','Mustafar','Kamino','Geonosis'],d:'Está cubierto de árboles gigantes.'},
+  {n:2,p:'¿Dónde se creó el ejército de clones?',r:['Kamino','Jakku','Endor','Bespin'],d:'Es un mundo oceánico donde llueve casi siempre.'},
+  {n:2,p:'¿Qué cristal alimenta los sables de luz?',r:['Kyber','Beskar','Coaxium','Carbonita'],d:'También se usó en el arma de la Estrella de la Muerte.'},
+  {n:2,p:'¿Dónde pelean Anakin y Obi-Wan en el Episodio III?',r:['Mustafar','Tatooine','Dagobah','Geonosis'],d:'Es un planeta volcánico, lleno de lava.'},
+  {n:2,p:'¿A quién le ganó Han Solo su nave?',r:['Lando Calrissian','Jabba','Boba Fett','Greedo'],d:'Fue en una partida de sabacc.'},
+  {n:2,p:'¿De quién son copia los soldados clon?',r:['Jango Fett','Cad Bane','Din Djarin','Bossk'],d:'Boba Fett también es un clon suyo, pero sin modificar.'},
+  {n:2,p:'¿De qué color es el sable de Mace Windu?',r:['Violeta','Verde','Azul','Amarillo'],d:'Samuel L. Jackson pidió ese color.'},
+  {n:2,p:'¿Cuál es el verdadero nombre de Kylo Ren?',r:['Ben Solo','Armitage Hux','Poe Dameron','Luke Solo'],d:'Es el hijo de Leia y Han.'},
+  {n:2,p:'¿Quién compuso la música de la saga principal?',r:['John Williams','Hans Zimmer','Howard Shore','Danny Elfman'],d:'Ganó un Óscar por la música de la primera película.'},
+  {n:2,p:'¿Cuál es el nombre del protagonista de The Mandalorian?',r:['Din Djarin','Paz Vizsla','Jango Fett','Cobb Vanth'],d:'Lo interpreta Pedro Pascal.'},
+  {n:2,p:'¿En qué planeta helado está la base rebelde del Episodio V?',r:['Hoth','Scarif','Jedha','Crait'],d:'Los rebeldes la abandonan tras el ataque imperial.'},
+  {n:2,p:'¿Qué orden manda eliminar a los Jedi?',r:['Orden 66','Orden 99','Orden 501','Orden 37'],d:'Palpatine la da en el Episodio III.'},
+  {n:3,p:'En Rogue One, ¿en qué planeta están guardados los planos?',r:['Scarif','Jedha','Eadu','Yavin 4'],d:'Es un planeta tropical con un gran archivo imperial.'},
+  {n:3,p:'¿Cuál es el nombre Sith del Conde Dooku?',r:['Darth Tyranus','Darth Maul','Darth Plagueis','Darth Sidious'],d:'Antes había sido maestro de Qui-Gon Jinn.'},
+  {n:3,p:'¿Qué código tenía Finn como soldado?',r:['FN-2187','TK-421','CT-7567','THX-1138'],d:'Poe Dameron lo bautiza «Finn» a partir de las letras FN.'},
+  {n:3,p:'¿Quién dirigió El Imperio contraataca?',r:['Irvin Kershner','George Lucas','Richard Marquand','Lawrence Kasdan'],d:'Kershner había sido profesor de Lucas en la universidad.'},
+  {n:3,p:'¿De qué especie es el almirante Ackbar?',r:['Mon calamari','Rodiano','Twi’lek','Sullustano'],d:'Comanda la flota rebelde en el Episodio VI.'},
+  {n:3,p:'¿De qué especie es Ahsoka Tano?',r:['Togruta','Twi’lek','Zabrak','Chiss'],d:'Fue la aprendiz de Anakin.'},
+  {n:3,p:'¿Qué ewok se hace amigo de Leia?',r:['Wicket','Logray','Teebo','Chirpa'],d:'Lo interpretó Warwick Davis cuando era chico.'},
+  {n:3,p:'¿Quién le puso la voz original a Darth Vader?',r:['James Earl Jones','David Prowse','Frank Oz','Anthony Daniels'],d:'David Prowse era quien llevaba puesto el traje.'},
+];
