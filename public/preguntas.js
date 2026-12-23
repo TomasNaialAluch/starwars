@@ -1,8 +1,10 @@
 // EDITÁ ACÁ: a quién va dirigido y el mensaje que aparece al terminar.
 const REGALO = {
   para: '',                       // por ejemplo 'Juli'
-  mensaje: 'Feliz Navidad. Esta trivia la hizo tu amigo invisible, especialmente para vos.',
-  firma: 'Tu amigo invisible',
+  // Se gana al terminar la trivia con al menos una vida. Solo ahí se revela quién hizo el regalo.
+  mensaje: '¡Feliz Navidad! Soy Tomás, tu amigo invisible. Hice esta trivia especialmente para vos.',
+  firma: 'Tomás',
+  siPierde: 'Todavía no vas a saber quién es tu amigo invisible. Ganá la trivia para descubrirlo.',
 };
 
 // La partida: una escena del video y después una pregunta para fanáticos relacionada con ella. La escena N usa escenas/N.mp4 y escenas/N.jpg (el cuadro en pausa).

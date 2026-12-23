@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id), cv = $('c'), x = cv.getContext('2d');
-const SEGUNDOS = 20, VEL_CORTE = 420, LARGO_CORTE = .5, VEL_FOCO = 220, SEG_FOCO = .22, VEL_SONIDO = 650;
+const SEGUNDOS = 20, VEL_CORTE = 350, LARGO_CORTE = 36, GOLPES = 3, VEL_SONIDO = 650;
 const calmo = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const azar = (a, b) => a + Math.random() * (b - a);
 const mezclar = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -390,7 +390,7 @@ function preguntar() {
   $('girar').hidden = true; $('hud').hidden = $('teclas').hidden = false; document.body.classList.add('jugando');
   G.t = SEGUNDOS; G.fase = 'juego'; volumen(); G.nace = performance.now(); $('preg').textContent = G.q.p;
   const col = mezclar([0, 1, 2, 3]);
-  G.regalos = mezclar(G.q.r).map((txt, i) => ({ txt, ok: txt === G.q.r[0], color: col[i], f: azar(0, 6), marca: 0, dentro: 0, entro: false })); E.foco = null;
+  G.regalos = mezclar(G.q.r).map((txt, i) => ({ txt, ok: txt === G.q.r[0], color: col[i], f: azar(0, 6), dentro: 0, tajos: [], golpe: 0, listo: true }));
   $('teclas').replaceChildren(...G.regalos.map(r => { const b = document.createElement('button'); b.textContent = r.txt; b.onclick = () => cortar(r, { x: r.x, y: r.y }, .3); return b; }));
   ubicar(); marcador();
 }
@@ -410,13 +410,15 @@ function terminar() {
   G.fase = 'fin'; G.regalos = []; soltar(); document.body.classList.remove('jugando'); $('hud').hidden = $('teclas').hidden = true; $('fin').hidden = false;
   let rec = 0; try { rec = +localStorage.tajo || 0; localStorage.tajo = Math.max(rec, G.pts); } catch { }
   $('rango').textContent = G.bien === G.lista.length ? 'Filo legendario' : G.bien >= G.lista.length * .7 ? 'Gran espadachín' : G.bien >= G.lista.length * .4 ? 'Buen pulso' : 'A practicar';
+  const gano = G.vidas > 0;
+  $('msj').textContent = gano ? (nombre ? nombre + ': ' : '') + REGALO.mensaje : REGALO.siPierde; $('firma').textContent = gano ? REGALO.firma : '';
   $('total').textContent = G.pts; $('res').textContent = `${G.bien} de ${G.lista.length} correctas. ${G.pts > rec ? 'Es tu nuevo récord.' : `Tu récord es ${rec}.`}`;
 }
 
 /* ---------- espada ---------- */
 // Al agarrarlo sale solo el mango; después gira y se centra, se enciende, y recién ahí sigue al dedo y corta (tiempos en ms).
 const FUERA = 280, PRENDE = 800, LISTO = 1050;
-const soltar = () => { if (E.prendida) sonar('apaga', .4); E.mano = E.prendida = false; E.punta = E.foco = null; E.suelta = 0; };
+const soltar = () => { if (E.prendida) sonar('apaga', .4); E.mano = E.prendida = false; E.punta = null; E.suelta = 0; };
 function agarrar(px, py, raton = false) { if (!E.mano) { E.saca = performance.now(); E.prendida = false; } E.mano = true; E.raton = raton; E.cx = E.x + Math.sin(E.a) * L; E.cy = E.y - Math.cos(E.a) * L; E.suelta = 0; E.tx = px; E.ty = py; E.gracia = Math.max(performance.now(), E.saca + LISTO) + 220; E.punta = null; }
 cv.addEventListener('pointerdown', e => {
   audio(); if (G.fase !== 'juego' && G.fase !== 'dato') return;
@@ -451,27 +453,23 @@ function mover(dt, ya) {
   if (listo) estela.push({ ...p, t: ya }); while (estela.length && (ya - estela[0].t > 130 || !listo)) estela.shift();
   if (q && listo) sonarMover(Math.hypot(p.x - q.x, p.y - q.y) / dt, ya);
   if (!q || !E.mano || ya < E.gracia || G.fase !== 'juego' || ya - G.nace < 550) return;
-  const dist = Math.hypot(p.x - q.x, p.y - q.y);
-  enfocar(p, Math.hypot((m ? E.cx : E.x) - ox, (m ? E.cy : E.y) - oy) / dt, dt, ya);
-  // Solo se corta la marcada, desde cualquier lado: la punta tiene que entrar desde afuera y cruzarla rápido. Salir de ella no la corta.
-  const r = E.foco; if (!r) return;
-  const n = Math.ceil(dist / 5), ux = Math.abs(p.x - q.x) / (dist || 1), uy = Math.abs(p.y - q.y) / (dist || 1), largo = LARGO_CORTE * Math.min(r.w / (ux || .001), r.h / (uy || .001));
+  // Cada pasada rápida de la punta deja un tajo, desde cualquier lado; al tercero la tarjeta se rompe.
+  const dist = Math.hypot(p.x - q.x, p.y - q.y), n = Math.ceil(dist / 5), rapido = dist / dt > VEL_CORTE;
   for (let i = 1; i <= n; i++) {
     const u = { x: q.x + (p.x - q.x) * i / n, y: q.y + (p.y - q.y) * i / n };
-    if (Math.abs(u.x - r.x) >= r.w / 2 || Math.abs(u.y - r.y) >= r.h / 2) { r.entro = true; r.dentro = 0; continue; }
-    if (dist / dt <= VEL_CORTE) { r.dentro = 0; continue; }
-    r.dentro += dist / n; if (r.entro && r.dentro >= largo) return cortar(r, u, Math.atan2(p.y - q.y, p.x - q.x));
+    for (const r of G.regalos) {
+      if (Math.abs(u.x - r.x) >= r.w / 2 || Math.abs(u.y - r.y) >= r.h / 2) { r.dentro = 0; r.listo = true; continue; } // para otro tajo tiene que salir
+      if (!rapido || !r.listo || ya - r.golpe < 220) continue;
+      r.dentro += dist / n; if (r.dentro < LARGO_CORTE) continue;
+      if (tajear(r, u, Math.atan2(p.y - q.y, p.x - q.x), ya)) return;
+    }
   }
 }
-// Frenar un instante la punta sobre una respuesta la marca. Pasar de largo por encima de otra no hace nada.
-function enfocar(p, vel, dt, ya) {
-  E.vel = (E.vel || 0) + (vel - (E.vel || 0)) * Math.min(1, dt * 20);
-  for (const r of G.regalos) {
-    const fuera = Math.hypot(Math.max(0, Math.abs(p.x - r.x) - r.w / 2), Math.max(0, Math.abs(p.y - r.y) - r.h / 2));
-    if (r === E.foco) { if (fuera < 90) r.cerca = ya; else if (ya - r.cerca > 800) { E.foco = null; r.marca = 0; } continue; }
-    r.marca = Math.max(0, Math.min(1, r.marca + (!fuera && E.vel < VEL_FOCO ? dt / SEG_FOCO : -dt * 6)));
-    if (r.marca === 1) { if (E.foco) E.foco.marca = 0; E.foco = r; r.cerca = ya; r.dentro = 0; r.entro = false; nota(880, 0, .12, .07); nota(1320, .06, .16, .07); navigator.vibrate?.(15); }
-  }
+function tajear(r, u, ang, ya) {
+  r.listo = false; r.golpe = ya; r.dentro = 0;
+  if (r.tajos.length + 1 >= GOLPES) { cortar(r, u, ang); return true; }
+  r.tajos.push({ x: u.x - r.x, y: u.y - r.y, ang }); sonarCorte(); navigator.vibrate?.(20);
+  for (let i = 0; i < (calmo ? 3 : 10); i++) { const a = azar(0, 6.3), v = azar(50, 220); chispas.push({ x: u.x, y: u.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, t: 0, dur: azar(.3, .7), c: [PAPEL[r.color][0], PAPEL[r.color][1], SABLES[sable].c][i % 3], r: azar(1.5, 3.5) }); }
 }
 
 /* ---------- cuadro a cuadro ---------- */
@@ -499,15 +497,14 @@ function dibujar(dt, ya) {
   const sube = calmo ? 0 : Math.pow(1 - e, 3) * 60;
   for (const r of G.regalos) {
     r.x = r.bx + (calmo ? 0 : Math.sin(ya / 1300 + r.f) * 4); r.y = r.by + (calmo ? 0 : Math.sin(ya / 900 + r.f) * 6) + sube; if (r.corte) continue;
-    x.save(); x.globalAlpha = G.fase === 'dato' && !r.ok ? .3 : E.foco && E.foco !== r && G.fase === 'juego' ? .6 : e; x.translate(r.x, r.y); x.rotate(calmo ? 0 : Math.sin(ya / 1100 + r.f) * .025);
-    if (G.fase === 'juego' && r.marca) { // la marcada crece, se enciende y dice cómo cortarla
-      const f = E.foco === r, z = 1 + r.marca * (f ? .06 : .02), a = r.w / 2 + 9, b = r.h / 2 + 9; x.scale(z, z); x.save(); x.strokeStyle = SABLES[sable].c; x.shadowColor = SABLES[sable].c; x.shadowBlur = 20 * D * r.marca; x.globalAlpha = r.marca; x.lineWidth = f ? 4 : 2; contorno(x, -r.w / 2 - 2, -r.h / 2 - 2, r.w + 4, r.h + 4, 12, 4); x.stroke();
-      if (f) { x.strokeStyle = '#fff'; x.lineWidth = 3; x.beginPath(); for (const i of [-1, 1]) for (const j of [-1, 1]) { x.moveTo(i * a, j * (b - 16)); x.lineTo(i * a, j * b); x.lineTo(i * (a - 16), j * b); } x.stroke(); } x.restore();
-    }
+    x.save(); x.globalAlpha = G.fase === 'dato' && !r.ok ? .3 : e; x.translate(r.x, r.y); x.rotate(calmo ? 0 : Math.sin(ya / 1100 + r.f) * .025);
+    const sacude = calmo ? 0 : Math.max(0, 1 - (ya - r.golpe) / 260); if (sacude) x.translate(Math.sin(ya / 18) * 6 * sacude, 0);
     if (G.fase === 'dato' && r.ok) { x.save(); x.strokeStyle = '#5dffb0'; x.shadowColor = '#1fe08a'; x.shadowBlur = 18 * D; x.lineWidth = 4; contorno(x, -r.w / 2 - 3, -r.h / 2 - 3, r.w + 6, r.h + 6, 12, 4); x.stroke(); x.restore(); }
     x.drawImage(r.img, -r.w / 2 - M, -r.h / 2 - M, r.img.w, r.img.h);
-    if (r === E.foco && G.fase === 'juego') { // el cartel va encima del panel
-      x.globalAlpha = 1; const l = '¡Cortala!'; x.font = '700 16px Barlow,sans-serif'; x.textAlign = 'center'; const an = x.measureText(l).width + 26; x.fillStyle = SABLES[sable].c; x.beginPath(); x.roundRect(-an / 2, -r.h / 2 - 15, an, 27, 13.5); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 2; x.stroke(); x.lineWidth = 4; x.lineJoin = 'round'; x.strokeStyle = '#0a1826'; x.strokeText(l, 0, -r.h / 2 + 4); x.fillStyle = '#fff'; x.fillText(l, 0, -r.h / 2 + 4);
+    if (r.tajos.length) { // las marcas de los tajos que ya recibió
+      x.save(); contorno(x, 0 - r.w / 2, -r.h / 2, r.w, r.h, 11, 4); x.clip(); x.lineCap = 'round'; x.shadowColor = SABLES[sable].c; x.shadowBlur = 9 * D;
+      for (const t of r.tajos) { const dx = Math.cos(t.ang) * r.w * .34, dy = Math.sin(t.ang) * r.w * .34; for (const [c, g] of [['#05080b', 6], ['#fff', 2]]) { x.strokeStyle = c; x.lineWidth = g; x.beginPath(); x.moveTo(t.x - dx, t.y - dy); x.lineTo(t.x + dx, t.y + dy); x.stroke(); } }
+      x.restore();
     }
     x.restore();
   }
@@ -530,7 +527,7 @@ function dibujar(dt, ya) {
   if (E.luz > .03) { const h = rayo.h - 25; x.save(); x.translate(0, -espada.base); x.scale(1, E.luz); x.drawImage(rayo, -rayo.w / 2, -h, rayo.w, rayo.h); x.restore(); }
   x.drawImage(espada, -espada.ox, -espada.oy, espada.w, espada.h); x.restore();
   if (enterrado) nieve();
-  if (G.fase === 'juego') { x.font = "700 20px Barlow,sans-serif"; x.textAlign = 'center'; x.fillStyle = '#12263f'; x.fillText(!E.mano ? 'Agarrá el sable' : E.foco ? 'Cruzala de un tajo' : 'Frená la punta sobre una respuesta', W / 2, H - 14); }
+  if (G.fase === 'juego') { x.font = "700 20px Barlow,sans-serif"; x.textAlign = 'center'; x.fillStyle = '#12263f'; x.fillText(!E.mano ? 'Agarrá el sable' : 'Tres tajos rompen la respuesta', W / 2, H - 14); }
 }
 let antes = performance.now();
 // Si el video no avanza (el celular lo frenó o no hay señal) no hay que quedar trabado: primero aparece el botón para verlo y después se sigue a la pregunta.
@@ -551,7 +548,6 @@ function cuadro(ya) {
 }
 const nombre = REGALO.para || new URLSearchParams(location.search).get('para') || '';
 $('para').textContent = nombre ? `Un regalo para ${nombre}` : 'Un regalo de tu amigo invisible';
-$('msj').textContent = (nombre ? nombre + ': ' : '') + REGALO.mensaje; $('firma').textContent = REGALO.firma;
 $('sables').replaceChildren(...SABLES.map((s, i) => { const b = document.createElement('button'), n = document.createElement('span'); n.textContent = s.n; b.append(document.createElement('canvas'), n); b.onclick = () => elegir(i); return b; }));
 for (const b of document.querySelectorAll('.cambiar')) b.onclick = cambiarSable;
 $('jugar').onclick = $('otra').onclick = e => { if (celu() && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => { }); empezar(e.currentTarget.id === 'jugar'); }; // Android esconde la barra del navegador; el iPhone no lo permite
