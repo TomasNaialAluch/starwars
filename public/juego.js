@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id), cv = $('c'), x = cv.getContext('2d');
-const SEGUNDOS = 20, TAJO = 380, VEL_SONIDO = 650;
+const SEGUNDOS = 20, VEL_CORTE = 420, LARGO_CORTE = .5, VEL_FOCO = 220, SEG_FOCO = .22, VEL_SONIDO = 650;
 const calmo = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const azar = (a, b) => a + Math.random() * (b - a);
 const mezclar = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -294,7 +294,7 @@ function dibujarPalanca() {
 }
 function verIntro() {
   soltarPalanca(); palanca.x = palanca.y = inclina.x = inclina.y = 0; inclina.base = null; palanca.usada = false; pedirInclinacion(); $('cine').classList.add('intro');
-  G.fase = 'intro'; G.nace = performance.now(); camara = { c: .5, v: 0 }; soltar(); video.src = introBajada || 'escenas/intro.mp4';
+  G.trabado = 0; G.visto = -1; G.fase = 'intro'; G.nace = performance.now(); camara = { c: .5, v: 0 }; soltar(); video.src = introBajada || 'escenas/intro.mp4';
   $('escena').textContent = ''; $('saltar').textContent = 'Omitir'; $('cine').hidden = false; volumen(); verEscena();
 }
 const tablero = () => H * (W > H ? .72 : .69); // altura donde empieza el tablero
@@ -372,7 +372,7 @@ function pedirGiro(fase) {
   $('giro').textContent = fase === 'girar' ? 'Girá el celular para ver la escena' : 'Volvé a ponerlo vertical para responder'; $('girado').textContent = fase === 'girar' ? 'Ya lo giré' : 'Responder así';
 }
 function revisarGiro() { if (G.fase === 'girar' && W > H) arrancar(); else if (G.fase === 'volver' && H > W) preguntar(); else if (G.fase === 'escena') acostar(); }
-function arrancar() { G.fase = 'escena'; acostar(); $('girar').hidden = true; $('cine').hidden = false; volumen(); verEscena(); }
+function arrancar() { G.trabado = 0; G.visto = -1; G.fase = 'escena'; acostar(); $('girar').hidden = true; $('cine').hidden = false; volumen(); verEscena(); }
 function finEscena() {
   if (G.fase === 'intro') { video.pause(); $('cine').hidden = true; return siguiente(); }
   if (G.fase !== 'escena') return; video.pause(); $('cine').hidden = true; document.body.classList.remove('rotado');
@@ -390,7 +390,7 @@ function preguntar() {
   $('girar').hidden = true; $('hud').hidden = $('teclas').hidden = false; document.body.classList.add('jugando');
   G.t = SEGUNDOS; G.fase = 'juego'; volumen(); G.nace = performance.now(); $('preg').textContent = G.q.p;
   const col = mezclar([0, 1, 2, 3]);
-  G.regalos = mezclar(G.q.r).map((txt, i) => ({ txt, ok: txt === G.q.r[0], color: col[i], f: azar(0, 6), marca: 0 })); E.foco = null;
+  G.regalos = mezclar(G.q.r).map((txt, i) => ({ txt, ok: txt === G.q.r[0], color: col[i], f: azar(0, 6), marca: 0, dentro: 0, entro: false })); E.foco = null;
   $('teclas').replaceChildren(...G.regalos.map(r => { const b = document.createElement('button'); b.textContent = r.txt; b.onclick = () => cortar(r, { x: r.x, y: r.y }, .3); return b; }));
   ubicar(); marcador();
 }
@@ -416,14 +416,12 @@ function terminar() {
 /* ---------- espada ---------- */
 // Al agarrarlo sale solo el mango; después gira y se centra, se enciende, y recién ahí sigue al dedo y corta (tiempos en ms).
 const FUERA = 280, PRENDE = 800, LISTO = 1050;
-const soltar = () => { if (E.prendida) sonar('apaga', .4); E.mano = E.prendida = false; E.punta = E.foco = E.tajo = null; E.suelta = 0; };
-// Mover el sable solo apunta. Se corta al confirmar: soltando el dedo o haciendo clic sobre la respuesta marcada.
-function confirmar() { if (G.fase !== 'juego' || !E.foco || E.tajo || $('ajustes').open) return false; E.tajo = { r: E.foco, t: performance.now(), x: E.cx, y: E.cy }; E.suelta = 0; return true; }
-function agarrar(px, py, raton = false) { if (E.tajo) return; if (!E.mano) { E.saca = performance.now(); E.prendida = false; } E.mano = true; E.raton = raton; E.cx = E.x + Math.sin(E.a) * L; E.cy = E.y - Math.cos(E.a) * L; E.suelta = 0; E.tx = px; E.ty = py; E.gracia = Math.max(performance.now(), E.saca + LISTO) + 220; E.punta = null; }
+const soltar = () => { if (E.prendida) sonar('apaga', .4); E.mano = E.prendida = false; E.punta = E.foco = null; E.suelta = 0; };
+function agarrar(px, py, raton = false) { if (!E.mano) { E.saca = performance.now(); E.prendida = false; } E.mano = true; E.raton = raton; E.cx = E.x + Math.sin(E.a) * L; E.cy = E.y - Math.cos(E.a) * L; E.suelta = 0; E.tx = px; E.ty = py; E.gracia = Math.max(performance.now(), E.saca + LISTO) + 220; E.punta = null; }
 cv.addEventListener('pointerdown', e => {
   audio(); if (G.fase !== 'juego' && G.fase !== 'dato') return;
   if (G.fase === 'dato' && performance.now() > G.leido) G.espera = 0;
-  if (e.pointerType === 'mouse') { if (!e.button && !confirmar()) E.aviso = performance.now() + 1500; return; }
+  if (e.pointerType === 'mouse') return;
   // en pantalla táctil hay que agarrarla: vale toda la franja de nieve
   if (e.clientY > H - 200 || Math.hypot(e.clientX - E.x, e.clientY - E.y) < 90) { E.id = e.pointerId; try { cv.setPointerCapture(e.pointerId); } catch { } agarrar(e.clientX, e.clientY); }
   else E.aviso = performance.now() + 1500;
@@ -433,7 +431,7 @@ cv.addEventListener('pointermove', e => {
   if (m && (G.fase === 'juego' || G.fase === 'dato')) { if (!E.mano || !E.raton) agarrar(e.clientX, e.clientY, true); E.tx = e.clientX; E.ty = e.clientY; }
   else if (E.mano && e.pointerId === E.id) { E.tx = e.clientX; E.ty = e.clientY; }
 });
-for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => { if (e.pointerId === E.id && e.pointerType !== 'mouse' && !E.tajo && !(n === 'pointerup' && E.mano && confirmar())) E.suelta = performance.now() + 90; });
+for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => { if (e.pointerId === E.id && e.pointerType !== 'mouse') E.suelta = performance.now() + 90; });
 cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') soltar(); });
 addEventListener('keydown', e => { const r = G.regalos[+e.key - 1]; if (r && !e.repeat) cortar(r, { x: r.x, y: r.y }, .3); });
 
@@ -441,14 +439,9 @@ function mover(dt, ya) {
   if (E.suelta && ya > E.suelta) soltar();
   const t = E.mano ? ya - E.saca : 0, listo = E.mano && t >= LISTO;
   if (E.mano && !E.prendida && t >= PRENDE) { E.prendida = true; sonar('enciende', .6); libre = ya + 500; }
-  const m = listo && (E.raton || !!E.tajo), ox = m ? E.cx : E.x, k = 1 - Math.exp(-dt * (listo ? Math.min(45, 12 + (t - LISTO) * .15) : E.mano ? 14 : 9)), d = listo ? { x: E.tx, y: E.ty } : E.mano ? { x: W / 2, y: reposo.y - 75 } : reposo;
+  const m = listo && E.raton, ox = m ? E.cx : E.x, oy = m ? E.cy : E.y, k = 1 - Math.exp(-dt * (listo ? Math.min(45, 12 + (t - LISTO) * .15) : E.mano ? 14 : 9)), d = listo ? { x: E.tx, y: E.ty } : E.mano ? { x: W / 2, y: reposo.y - 75 } : reposo;
   // con el dedo se lleva la empuñadura; con el mouse el cursor es la punta, así corta justo donde apunta
-  if (E.tajo) { // tajo automático: toma impulso y cruza la respuesta en diagonal
-    const { r, t: t0, x: ax, y: ay } = E.tajo, u = (ya - t0) / TAJO, i = Math.min(1, u / .35), c = Math.max(0, Math.min(1, (u - .35) / .45)), dx = r.w * .62, dy = r.h * .5;
-    E.cx = c ? r.x - dx + 2 * dx * c : ax + (r.x - dx - ax) * i; E.cy = c ? r.y - dy + 2 * dy * c : ay + (r.y - dy - ay) * i;
-    if (c >= .5) cortar(r, { x: r.x, y: r.y }, Math.atan2(dy, dx));
-    if (u >= 1) { E.tajo = null; E.tx = E.cx; E.ty = E.cy; if (!E.raton) E.suelta = ya; }
-  } else if (m) { E.cx += (d.x - E.cx) * k; E.cy += (d.y - E.cy) * k; } else { E.x += (d.x - E.x) * k; E.y += (d.y - E.y) * k; }
+  if (m) { E.cx += (d.x - E.cx) * k; E.cy += (d.y - E.cy) * k; } else { E.x += (d.x - E.x) * k; E.y += (d.y - E.y) * k; }
   E.luz += ((E.prendida ? 1 : 0) - E.luz) * Math.min(1, dt * 16); E.vx += (((m ? E.cx : E.x) - ox) / dt - E.vx) * Math.min(1, dt * 18);
   const obj = listo ? Math.max(-.5, Math.min(.5, E.vx / 1600)) : E.mano ? (t < FUERA ? Math.PI : 0) : Math.PI - .12 + (ya < E.aviso ? Math.sin(ya / 45) * .16 : 0);
   const [fuerza, freno] = E.mano && !listo ? [170, 24] : [420, 34]; // al salir de la nieve gira más despacio, para que se vea
@@ -458,15 +451,27 @@ function mover(dt, ya) {
   if (listo) estela.push({ ...p, t: ya }); while (estela.length && (ya - estela[0].t > 130 || !listo)) estela.shift();
   if (q && listo) sonarMover(Math.hypot(p.x - q.x, p.y - q.y) / dt, ya);
   if (!q || !E.mano || ya < E.gracia || G.fase !== 'juego' || ya - G.nace < 550) return;
-  enfocar(p, dt);
+  const dist = Math.hypot(p.x - q.x, p.y - q.y);
+  enfocar(p, Math.hypot((m ? E.cx : E.x) - ox, (m ? E.cy : E.y) - oy) / dt, dt, ya);
+  // Solo se corta la marcada, desde cualquier lado: la punta tiene que entrar desde afuera y cruzarla rápido. Salir de ella no la corta.
+  const r = E.foco; if (!r) return;
+  const n = Math.ceil(dist / 5), ux = Math.abs(p.x - q.x) / (dist || 1), uy = Math.abs(p.y - q.y) / (dist || 1), largo = LARGO_CORTE * Math.min(r.w / (ux || .001), r.h / (uy || .001));
+  for (let i = 1; i <= n; i++) {
+    const u = { x: q.x + (p.x - q.x) * i / n, y: q.y + (p.y - q.y) * i / n };
+    if (Math.abs(u.x - r.x) >= r.w / 2 || Math.abs(u.y - r.y) >= r.h / 2) { r.entro = true; r.dentro = 0; continue; }
+    if (dist / dt <= VEL_CORTE) { r.dentro = 0; continue; }
+    r.dentro += dist / n; if (r.entro && r.dentro >= largo) return cortar(r, u, Math.atan2(p.y - q.y, p.x - q.x));
+  }
 }
-// Marca la respuesta que está bajo la punta. Con un pequeño margen, para que no parpadee en los bordes.
-function enfocar(p, dt) {
-  if (E.tajo) return;
-  const en = (r, g) => Math.abs(p.x - r.x) < r.w / 2 + g && Math.abs(p.y - r.y) < r.h / 2 + g;
-  const f = G.regalos.find(r => en(r, 0)) || (E.foco && en(E.foco, 14) ? E.foco : null);
-  if (f && f !== E.foco) { nota(880, 0, .1, .05); navigator.vibrate?.(12); } E.foco = f;
-  for (const r of G.regalos) r.marca = Math.max(0, Math.min(1, r.marca + (r === f ? dt : -dt) * 9));
+// Frenar un instante la punta sobre una respuesta la marca. Pasar de largo por encima de otra no hace nada.
+function enfocar(p, vel, dt, ya) {
+  E.vel = (E.vel || 0) + (vel - (E.vel || 0)) * Math.min(1, dt * 20);
+  for (const r of G.regalos) {
+    const fuera = Math.hypot(Math.max(0, Math.abs(p.x - r.x) - r.w / 2), Math.max(0, Math.abs(p.y - r.y) - r.h / 2));
+    if (r === E.foco) { if (fuera < 90) r.cerca = ya; else if (ya - r.cerca > 800) { E.foco = null; r.marca = 0; } continue; }
+    r.marca = Math.max(0, Math.min(1, r.marca + (!fuera && E.vel < VEL_FOCO ? dt / SEG_FOCO : -dt * 6)));
+    if (r.marca === 1) { if (E.foco) E.foco.marca = 0; E.foco = r; r.cerca = ya; r.dentro = 0; r.entro = false; nota(880, 0, .12, .07); nota(1320, .06, .16, .07); navigator.vibrate?.(15); }
+  }
 }
 
 /* ---------- cuadro a cuadro ---------- */
@@ -479,7 +484,7 @@ function dibujar(dt, ya) {
   x.setTransform(D, 0, 0, D, 0, 0); if (G.fase === 'intro') return dibujarIntro(dt, ya);
   x.drawImage(fondo, 0, 0, W, H); if (G.fase !== 'escena') explosiones(ya);
   x.fillStyle = '#fff'; for (const c of copos) { c.y += c.v * dt; c.x += Math.sin(ya / 1400 + c.f) * 12 * dt; if (c.y > H) { c.y = -4; c.x = azar(0, W); } x.globalAlpha = .75; x.beginPath(); x.arc(c.x, c.y, c.r, 0, 7); x.fill(); } x.globalAlpha = 1;
-  const e = G.fase === 'escena' ? 0 : Math.min(1, (ya - G.nace) / 450);
+  const e = G.fase === 'escena' ? 0 : Math.max(0, Math.min(1, (ya - G.nace) / 450));
   if (G.fase === 'escena' || G.fase === 'juego' || G.fase === 'dato') { // la escena grande, que después sube y queda en pausa sobre la pregunta
     // llena la pantalla recortando hasta un 15 %; si hace falta recortar más, deja franjas
     const s = 1 - Math.pow(1 - e, 3), [pw, ph] = G.rotado ? [H, W] : [W, H], aw = Math.min(Math.max(pw, ph * PROP), Math.min(pw, ph * PROP) * 1.15);
@@ -502,7 +507,7 @@ function dibujar(dt, ya) {
     if (G.fase === 'dato' && r.ok) { x.save(); x.strokeStyle = '#5dffb0'; x.shadowColor = '#1fe08a'; x.shadowBlur = 18 * D; x.lineWidth = 4; contorno(x, -r.w / 2 - 3, -r.h / 2 - 3, r.w + 6, r.h + 6, 12, 4); x.stroke(); x.restore(); }
     x.drawImage(r.img, -r.w / 2 - M, -r.h / 2 - M, r.img.w, r.img.h);
     if (r === E.foco && G.fase === 'juego') { // el cartel va encima del panel
-      x.globalAlpha = 1; const l = E.raton ? 'Clic para cortar' : 'Soltá para cortar'; x.font = '700 16px Barlow,sans-serif'; x.textAlign = 'center'; const an = x.measureText(l).width + 26; x.fillStyle = SABLES[sable].c; x.beginPath(); x.roundRect(-an / 2, -r.h / 2 - 15, an, 27, 13.5); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 2; x.stroke(); x.lineWidth = 4; x.lineJoin = 'round'; x.strokeStyle = '#0a1826'; x.strokeText(l, 0, -r.h / 2 + 4); x.fillStyle = '#fff'; x.fillText(l, 0, -r.h / 2 + 4);
+      x.globalAlpha = 1; const l = '¡Cortala!'; x.font = '700 16px Barlow,sans-serif'; x.textAlign = 'center'; const an = x.measureText(l).width + 26; x.fillStyle = SABLES[sable].c; x.beginPath(); x.roundRect(-an / 2, -r.h / 2 - 15, an, 27, 13.5); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 2; x.stroke(); x.lineWidth = 4; x.lineJoin = 'round'; x.strokeStyle = '#0a1826'; x.strokeText(l, 0, -r.h / 2 + 4); x.fillStyle = '#fff'; x.fillText(l, 0, -r.h / 2 + 4);
     }
     x.restore();
   }
@@ -525,16 +530,24 @@ function dibujar(dt, ya) {
   if (E.luz > .03) { const h = rayo.h - 25; x.save(); x.translate(0, -espada.base); x.scale(1, E.luz); x.drawImage(rayo, -rayo.w / 2, -h, rayo.w, rayo.h); x.restore(); }
   x.drawImage(espada, -espada.ox, -espada.oy, espada.w, espada.h); x.restore();
   if (enterrado) nieve();
-  if (G.fase === 'juego' && !E.tajo) { x.font = "700 20px Barlow,sans-serif"; x.textAlign = 'center'; x.fillStyle = '#12263f'; x.fillText(!E.mano ? 'Agarrá el sable' : E.foco ? E.raton ? 'Hacé clic para cortar' : 'Soltá para cortar' : 'Apuntá a una respuesta', W / 2, H - 14); }
+  if (G.fase === 'juego') { x.font = "700 20px Barlow,sans-serif"; x.textAlign = 'center'; x.fillStyle = '#12263f'; x.fillText(!E.mano ? 'Agarrá el sable' : E.foco ? 'Cruzala de un tajo' : 'Frená la punta sobre una respuesta', W / 2, H - 14); }
 }
 let antes = performance.now();
+// Si el video no avanza (el celular lo frenó o no hay señal) no hay que quedar trabado: primero aparece el botón para verlo y después se sigue a la pregunta.
+function vigilar(dt) {
+  if ((G.fase !== 'escena' && G.fase !== 'intro') || document.hidden) return;
+  if (video.currentTime !== G.visto) { G.visto = video.currentTime; G.trabado = 0; $('ver').hidden = true; return; }
+  G.trabado = (G.trabado || 0) + dt; if (G.trabado > 3) $('ver').hidden = false;
+  if (G.trabado > (video.readyState < 3 ? 30 : 12)) { G.trabado = 0; finEscena(); }
+}
 function cuadro(ya) {
-  if ($('ajustes').open) { G.nace += ya - antes; G.espera += ya - antes; G.giro += ya - antes; antes = ya; dibujar(0, ya); return requestAnimationFrame(cuadro); } // en pausa mientras se ajusta el volumen
+  requestAnimationFrame(cuadro); // primero: si algo falla al dibujar, el juego no queda congelado
+  if ($('ajustes').open) { G.nace += ya - antes; G.espera += ya - antes; G.giro += ya - antes; antes = ya; dibujar(0, ya); return; } // en pausa mientras se ajusta el volumen
   const dt = Math.max(.001, Math.min(.034, (ya - antes) / 1000)); antes = ya;
   if (G.fase === 'juego') { G.t -= dt; $('t').firstElementChild.style.transform = `scaleX(${Math.max(0, G.t / SEGUNDOS)})`; $('t').className = G.t < 5 ? 'poco' : ''; if (G.t <= 0) resolver(false, `Se acabó el tiempo. Era: ${G.q.r[0]}`); }
   if (G.fase === 'girar' && ya > G.giro) arrancar();
   if (G.fase === 'dato' && ya > G.espera) siguiente();
-  mover(dt, ya); dibujar(dt, ya); requestAnimationFrame(cuadro);
+  vigilar(dt); mover(dt, ya); dibujar(dt, ya);
 }
 const nombre = REGALO.para || new URLSearchParams(location.search).get('para') || '';
 $('para').textContent = nombre ? `Un regalo para ${nombre}` : 'Un regalo de tu amigo invisible';
@@ -543,7 +556,7 @@ $('sables').replaceChildren(...SABLES.map((s, i) => { const b = document.createE
 for (const b of document.querySelectorAll('.cambiar')) b.onclick = cambiarSable;
 $('jugar').onclick = $('otra').onclick = e => { if (celu() && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => { }); empezar(e.currentTarget.id === 'jugar'); }; // Android esconde la barra del navegador; el iPhone no lo permite
 $('son').onclick = () => { audio(); soltar(); $('ajustes').showModal(); pausarVideo(true); };
-video.onended = video.onerror = $('saltar').onclick = finEscena; $('girado').onclick = () => { if (G.fase === 'girar') arrancar(); else preguntar(); }; $('ver').onclick = verEscena;
+video.onended = video.onerror = $('saltar').onclick = finEscena; $('girado').onclick = () => { if (G.fase === 'girar') arrancar(); else preguntar(); }; $('ver').onclick = () => { audio(); G.trabado = 0; verEscena(); };
 $('ajustes').onclick = e => { if (e.target === $('ajustes')) $('ajustes').close(); }; // tocar afuera cierra
 $('ajustes').onclose = () => pausarVideo(false);
 $('listo').onclick = () => $('ajustes').close();
