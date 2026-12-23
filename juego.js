@@ -77,19 +77,21 @@ function pintarFondo() {
   let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
   fondo = lienzo(W, H, g => {
     const c = g.createLinearGradient(0, 0, 0, H * .74);
-    c.addColorStop(0, '#0b2c40'); c.addColorStop(.45, '#1f6676'); c.addColorStop(.8, '#c98f98'); c.addColorStop(1, '#f9c8b2');
+    c.addColorStop(0, '#a9c9e2'); c.addColorStop(.5, '#cfe1ee'); c.addColorStop(.85, '#f3e6e2'); c.addColorStop(1, '#fbe3d6');
     g.fillStyle = c; g.fillRect(0, 0, W, H);
-    for (let i = 0; i < 60; i++) { g.globalAlpha = .2 + r() * .5; g.fillStyle = '#fff'; g.beginPath(); g.arc(r() * W, r() * H * .4, .5 + r(), 0, 7); g.fill(); } g.globalAlpha = 1;
-    montañas(g, H * .72, H * .3, r, '#6f93a3', '#a9c3cc'); montañas(g, H * .74, H * .17, r, '#8fb0bd', '#dbe9ee');
+    // sol bajo detrás de la bruma
+    const sx = W * .3, sy = H * .47, sr = Math.min(W, H) * .5, sol = g.createRadialGradient(sx, sy, 0, sx, sy, sr); sol.addColorStop(0, '#fffdf6'); sol.addColorStop(.16, '#fff6e8'); sol.addColorStop(.2, '#fff1e0a0'); sol.addColorStop(1, '#fff1e000'); g.fillStyle = sol; g.fillRect(0, 0, W, H);
+    montañas(g, H * .72, H * .3, r, '#b3cad9', '#cbdce6'); montañas(g, H * .74, H * .17, r, '#a3bfd0', '#e2edf3');
     // columnas de humo
     for (const [k, t] of [[.12, 1], [.55, .7], [.9, 1.15]]) {
-      const y = H * .71, d = g.createLinearGradient(0, y, 0, y - 165 * t); d.addColorStop(0, '#4a3448b0'); d.addColorStop(1, '#4a344800'); g.fillStyle = d; g.beginPath();
+      const y = H * .71, d = g.createLinearGradient(0, y, 0, y - 165 * t); d.addColorStop(0, '#5a4c6680'); d.addColorStop(1, '#5a4c6600'); g.fillStyle = d; g.beginPath();
       for (let i = 0; i < 9; i++) { const cx = W * k + i * 7 * t + r() * 8, cy = y - i * 17 * t, R = (8 + i * 4) * t; g.moveTo(cx + R, cy); g.arc(cx, cy, R, 0, 7); } g.fill();
     }
-    loma(g, H * .71, 9, 1, '#c5d6e0', '#a9cbd8');
+    loma(g, H * .71, 9, 1, '#dfeaf1', '#c3d9e5');
   });
   frente = lienzo(W, H, g => {
-    loma(g, H * .775, 12, 3.4, '#dfebf2', '#b4d2de');
+    const br = g.createLinearGradient(0, H * .6, 0, H * .79); br.addColorStop(0, '#eef4f800'); br.addColorStop(.75, '#eef4f8b0'); br.addColorStop(1, '#eef4f8'); g.fillStyle = br; g.fillRect(0, H * .6, W, H * .19); // bruma al pie de las máquinas
+    loma(g, H * .785, 10, 3.4, '#f3f8fb', '#cadfe9');
     // fuerte de hielo de los defensores
     const f = Math.min(W * .2, 130), fy = H * .8; g.save(); g.translate(0, fy);
     for (const [px, h, c1, c2] of [[0, 1.25, '#8fc9d4', '#d5f3f5'], [f * .5, .95, '#6fb3c2', '#bfe8ec'], [f * .95, .6, '#8fc9d4', '#e2f8f9']]) { g.fillStyle = c2; g.beginPath(); g.moveTo(px - f * .34, 20); g.lineTo(px - f * .2, -f * h * .8); g.lineTo(px, -f * h); g.lineTo(px + f * .3, 20); g.fill(); g.fillStyle = c1; g.beginPath(); g.moveTo(px, -f * h); g.lineTo(px + f * .06, 20); g.lineTo(px + f * .3, 20); g.fill(); }
@@ -103,7 +105,7 @@ function pintarFondo() {
   });
   const k = Math.max(.62, Math.min(1.25, H / 800)), an = Math.min(1, W / 700);
   rodador = pintarRodador(); trineo = pintarTrineo();
-  tropas = [{ i: rodador, x: .84, y: .735, k: .62 * k, v: -2.5 }, { i: rodador, x: .47, y: .745, k: .5 * k, v: -2 }, { i: rodador, x: .97, y: .785, k: 1.02 * k, v: -3.5 }, { i: trineo, x: .3, y: .775, k: .55 * k, v: 16 }, { i: trineo, x: .05, y: .79, k: .75 * k, v: 24 }].filter((_, i) => i !== 1 || an > .7).map(t => ({ ...t, x: t.x * W, y: t.y * H }));
+  tropas = [{ i: rodador, x: .8, y: .745, k: .8 * k, v: -2.5 }, { i: rodador, x: .5, y: .735, k: .62 * k, v: -2 }, { i: rodador, x: .95, y: .775, k: 1.3 * k, v: -3.5 }, { i: trineo, x: .3, y: .775, k: .55 * k, v: 16 }, { i: trineo, x: .05, y: .79, k: .75 * k, v: 24 }].filter((_, i) => i !== 1 || an > .7).map(t => ({ ...t, x: t.x * W, y: t.y * H }));
   tiros = []; golpes = []; proximo = 0;
   // montículo que tapa la hoja clavada
   monte = lienzo(220, 90, g => {
@@ -185,7 +187,7 @@ function empezar() {
 function marcador() {
   $('num').textContent = `${G.i + 1} de ${G.lista.length}`; $('pts').textContent = G.pts;
   $('vidas').setAttribute('aria-label', `${G.vidas} vidas`);
-  $('vidas').innerHTML = [0, 1, 2].map(i => `<svg viewBox="0 0 20 24"><path d="M10 1 18 8 10 23 2 8z" fill="${i < G.vidas ? '#9df3f0' : '#ffffff30'}"/></svg>`).join('');
+  $('vidas').innerHTML = [0, 1, 2].map(i => `<svg viewBox="0 0 20 24"><path d="M10 1 18 8 10 23 2 8z" fill="${i < G.vidas ? '#0b7c84' : '#12303f38'}"/></svg>`).join('');
 }
 function siguiente() {
   $('dato').hidden = true;
@@ -266,7 +268,7 @@ function batalla(dt, ya) {
   if (!calmo && ya > proximo) {
     proximo = ya + azar(260, 800); const ida = Math.random() < .5, m = tropas.filter(t => t.i === rodador), e = m[Math.random() * m.length | 0];
     const boca = { x: e.x - e.i.w * e.k * .46, y: e.y - e.i.h * e.k * .5 }, abajo = { x: azar(0, W * .45), y: H * azar(.76, .81) }, casco = { x: e.x + azar(-20, 20), y: e.y - e.i.h * e.k * azar(.45, .7) };
-    tiros.push({ a: ida ? abajo : boca, b: ida ? casco : abajo, c: ida ? '#b9fff9' : '#ff7a62', t: 0 });
+    tiros.push({ a: ida ? abajo : boca, b: ida ? casco : abajo, c: ida ? '#0fa3a8' : '#f0492f', t: 0 });
   }
   x.lineCap = 'round';
   tiros = tiros.filter(t => { t.t += dt * 2.6; if (t.t >= 1) { golpes.push({ ...t.b, t: 0, c: t.c }); return false; } const f = u => [t.a.x + (t.b.x - t.a.x) * u, t.a.y + (t.b.y - t.a.y) * u]; x.strokeStyle = t.c; x.lineWidth = 3.5; x.beginPath(); x.moveTo(...f(Math.max(0, t.t - .14))); x.lineTo(...f(t.t)); x.stroke(); return true; });
@@ -280,7 +282,7 @@ function dibujar(dt, ya) {
   for (const r of G.regalos) {
     r.x = r.bx + (calmo ? 0 : Math.sin(ya / 1300 + r.f) * 4); r.y = r.by + (calmo ? 0 : Math.sin(ya / 900 + r.f) * 6) + sube; if (r.corte) continue;
     x.save(); x.globalAlpha = G.fase === 'dato' && !r.ok ? .3 : e; x.translate(r.x, r.y); x.rotate(calmo ? 0 : Math.sin(ya / 1100 + r.f) * .025);
-    if (G.fase === 'dato' && r.ok) { x.strokeStyle = '#fff'; x.lineWidth = 5; x.beginPath(); x.roundRect(-r.w / 2 - 5, -r.h / 2 - 9, r.w + 10, r.h + 14, 14); x.stroke(); }
+    if (G.fase === 'dato' && r.ok) { x.strokeStyle = '#0b7c84'; x.lineWidth = 5; x.beginPath(); x.roundRect(-r.w / 2 - 5, -r.h / 2 - 9, r.w + 10, r.h + 14, 14); x.stroke(); }
     x.drawImage(r.img, -r.w / 2, -r.h / 2 - 26, r.img.w, r.img.h); x.restore();
   }
   mitades = mitades.filter(m => (m.t += dt) < 1.6);
@@ -293,7 +295,7 @@ function dibujar(dt, ya) {
   }
   chispas = chispas.filter(c => (c.t += dt) < c.dur);
   for (const c of chispas) { c.vy += 420 * dt; c.x += c.vx * dt; c.y += c.vy * dt; x.globalAlpha = 1 - c.t / c.dur; x.fillStyle = c.c; x.save(); x.translate(c.x, c.y); x.rotate(c.t * 9); x.fillRect(-c.r, -c.r / 2, c.r * 2, c.r); x.restore(); } x.globalAlpha = 1;
-  x.lineCap = 'round'; for (let i = 1; i < estela.length; i++) { const k = i / estela.length; x.strokeStyle = `rgba(190,255,250,${k * .75})`; x.lineWidth = 12 * k; x.beginPath(); x.moveTo(estela[i - 1].x, estela[i - 1].y); x.lineTo(estela[i].x, estela[i].y); x.stroke(); }
+  x.lineCap = 'round'; for (let i = 1; i < estela.length; i++) { const k = i / estela.length; x.strokeStyle = `rgba(20,170,178,${k * .7})`; x.lineWidth = 12 * k; x.beginPath(); x.moveTo(estela[i - 1].x, estela[i - 1].y); x.lineTo(estela[i].x, estela[i].y); x.stroke(); }
   if (G.fase === 'fin') return;
   const y0 = G.fase === 'inicio' ? -Math.min(150, H * .17) : 0; // en el inicio deja lugar al botón
   x.save(); x.translate(E.x, E.y + y0); x.rotate(E.a);
