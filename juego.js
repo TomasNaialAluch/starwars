@@ -6,7 +6,7 @@ const mezclar = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { cons
 const PAPEL = [['#d42a48', '#a31a37', '#fff1e6'], ['#0f8a8f', '#0a6469', '#ffd9d2'], ['#f0705a', '#c44f3e', '#fff'], ['#6c3a78', '#4c2557', '#bdf5f0']];
 
 const G = { fase: 'inicio', i: 0, vidas: 3, pts: 0, racha: 0, bien: 0, t: 0, lista: [], regalos: [], q: null };
-let W, H, D, fondo, monte, espada, L, reposo, mitades = [], chispas = [], estela = [], copos = [];
+let W, H, D, frente, rodador, trineo, tropas = [], tiros = [], golpes = [], proximo = 0, fondo, monte, espada, L, reposo, mitades = [], chispas = [], estela = [], copos = [];
 const E = { x: 0, y: 0, a: 2.9, va: 0, tx: 0, ty: 0, mano: false, gracia: 0, punta: null, vx: 0, aviso: 0 };
 
 /* ---------- sonido, todo sintetizado ---------- */
@@ -30,40 +30,81 @@ const error = () => { nota(196, 0, .3, .14, 'triangle'); nota(147, .14, .5, .14,
 
 /* ---------- dibujos hechos una sola vez ---------- */
 function lienzo(w, h, f) { const c = document.createElement('canvas'); c.width = Math.ceil(w * D); c.height = Math.ceil(h * D); const g = c.getContext('2d'); g.scale(D, D); f(g); c.w = w; c.h = h; return c; }
-function pino(g, px, py, h, a, b) {
-  for (let k = 0; k < 3; k++) {
-    const y = py - h * (.12 + k * .26), w = h * (.27 - k * .065), t = y - h * .38;
-    g.fillStyle = a; g.beginPath(); g.moveTo(px, t); g.quadraticCurveTo(px + w * .35, y - h * .1, px + w, y); g.quadraticCurveTo(px, y + h * .05, px - w, y); g.quadraticCurveTo(px - w * .35, y - h * .1, px, t); g.fill();
-    g.fillStyle = b; g.beginPath(); g.moveTo(px, t); g.quadraticCurveTo(px - w * .35, y - h * .1, px - w, y); g.quadraticCurveTo(px - w * .4, y - h * .02, px - w * .15, y - h * .1); g.quadraticCurveTo(px - w * .12, y - h * .2, px, t); g.fill();
-  }
-}
 function loma(g, y, alto, fase, c1, c2) {
   const d = g.createLinearGradient(0, y - alto, 0, y + alto * 3); d.addColorStop(0, c1); d.addColorStop(1, c2);
   g.fillStyle = d; g.beginPath(); g.moveTo(0, H);
   for (let i = 0; i <= W + 12; i += 12) g.lineTo(i, y + Math.sin(i / Math.max(W, 420) * 5 + fase) * alto);
   g.lineTo(W + 12, H); g.fill();
 }
+// Batalla en la nieve, con diseños propios: rodadores (domos sobre ruedas con púas) contra trineos a vela y un fuerte de hielo.
+function montañas(g, y, alto, r, c1, c2) {
+  let px = -40; while (px < W + 40) {
+    const w = alto * (1.1 + r() * .9), h = alto * (.55 + r() * .45), m = px + w * (.4 + r() * .2);
+    g.fillStyle = c1; g.beginPath(); g.moveTo(px - w * .25, y); g.lineTo(m, y - h); g.lineTo(px + w * 1.2, y); g.fill();
+    g.fillStyle = c2; g.beginPath(); g.moveTo(m, y - h); g.lineTo(m + w * .1, y - h * .55); g.lineTo(m - w * .04, y - h * .35); g.lineTo(m + w * .12, y); g.lineTo(px - w * .25, y); g.fill();
+    px += w * .8;
+  }
+}
+function pintarRodador() {
+  return lienzo(200, 170, g => {
+    g.lineCap = 'round';
+    g.strokeStyle = '#3d2438'; g.lineWidth = 5; g.beginPath(); g.moveTo(128, 40); g.lineTo(140, 10); g.stroke();
+    g.fillStyle = '#ff8d6b'; g.beginPath(); g.arc(141, 9, 6, 0, 7); g.fill();
+    g.fillStyle = '#6d4258'; g.beginPath(); g.moveTo(24, 98); g.bezierCurveTo(22, 14, 178, 14, 178, 98); g.closePath(); g.fill();
+    g.save(); g.clip(); g.fillStyle = '#4a2b42'; g.beginPath(); g.ellipse(142, 86, 74, 74, 0, 0, 7); g.fill();
+    g.strokeStyle = '#8d5b70'; g.lineWidth = 3; for (const k of [58, 100, 142]) { g.beginPath(); g.moveTo(100, 20); g.quadraticCurveTo(k, 50, k + (k - 100) * .4, 100); g.stroke(); } g.restore();
+    g.fillStyle = '#e9f4f8'; g.beginPath(); g.moveTo(58, 49); g.bezierCurveTo(80, 27, 124, 27, 146, 50); g.quadraticCurveTo(128, 46, 118, 54); g.quadraticCurveTo(100, 42, 84, 54); g.quadraticCurveTo(72, 46, 58, 49); g.fill();
+    g.fillStyle = '#ffb08a'; for (const k of [46, 68, 90]) { g.beginPath(); g.arc(k, 76, 6.5, 0, 7); g.fill(); }
+    g.strokeStyle = '#3d2438'; g.lineWidth = 9; g.beginPath(); g.moveTo(34, 92); g.lineTo(6, 84); g.stroke();
+    g.fillStyle = '#2f1b2d'; g.beginPath(); g.roundRect(18, 94, 164, 16, 8); g.fill();
+    for (const [cx, R] of [[54, 34], [142, 34]]) {
+      g.save(); g.translate(cx, 130); g.fillStyle = '#2f1b2d'; for (let i = 0; i < 12; i++) { g.rotate(Math.PI / 6); g.beginPath(); g.moveTo(-6, -R + 5); g.lineTo(0, -R - 5); g.lineTo(6, -R + 5); g.fill(); }
+      g.beginPath(); g.arc(0, 0, R - 2, 0, 7); g.fill(); g.strokeStyle = '#8d5b70'; g.lineWidth = 4; g.beginPath(); g.arc(0, 0, R - 12, 0, 7); g.stroke(); g.fillStyle = '#ffb08a'; g.beginPath(); g.arc(0, 0, 6, 0, 7); g.fill(); g.restore();
+    }
+  });
+}
+function pintarTrineo() {
+  return lienzo(110, 90, g => {
+    g.lineCap = 'round'; g.fillStyle = '#e8566d'; g.beginPath(); g.moveTo(48, 4); g.quadraticCurveTo(96, 22, 88, 56); g.lineTo(46, 58); g.fill();
+    g.fillStyle = '#fff1e6'; g.beginPath(); g.moveTo(47, 25); g.quadraticCurveTo(72, 28, 92, 37); g.lineTo(91, 47); g.quadraticCurveTo(70, 40, 46.5, 41); g.fill();
+    g.strokeStyle = '#134a58'; g.lineWidth = 3.5; g.beginPath(); g.moveTo(47, 3); g.lineTo(45, 66); g.stroke();
+    g.fillStyle = '#0f8a8f'; g.beginPath(); g.moveTo(8, 62); g.lineTo(92, 62); g.quadraticCurveTo(86, 77, 70, 77); g.lineTo(24, 77); g.fill();
+    g.strokeStyle = '#134a58'; g.lineWidth = 4; g.beginPath(); g.moveTo(10, 85); g.lineTo(88, 85); g.quadraticCurveTo(103, 84, 102, 72); g.stroke();
+    g.fillStyle = '#134a58'; g.beginPath(); g.arc(28, 50, 7, 0, 7); g.fill(); g.fillRect(21, 54, 14, 10); g.fillStyle = '#ffd9d2'; g.fillRect(27, 48, 8, 4); g.strokeStyle = '#f0705a'; g.lineWidth = 4; g.beginPath(); g.moveTo(32, 58); g.quadraticCurveTo(18, 54, 6, 60); g.stroke();
+  });
+}
 function pintarFondo() {
   let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
   fondo = lienzo(W, H, g => {
-    const c = g.createLinearGradient(0, 0, 0, H * .8);
-    c.addColorStop(0, '#0b2c40'); c.addColorStop(.5, '#1c6474'); c.addColorStop(.82, '#c98f98'); c.addColorStop(1, '#f7c0ae');
+    const c = g.createLinearGradient(0, 0, 0, H * .74);
+    c.addColorStop(0, '#0b2c40'); c.addColorStop(.45, '#1f6676'); c.addColorStop(.8, '#c98f98'); c.addColorStop(1, '#f9c8b2');
     g.fillStyle = c; g.fillRect(0, 0, W, H);
-    for (let i = 0; i < 90; i++) { g.globalAlpha = .25 + r() * .6; g.fillStyle = '#fff'; g.beginPath(); g.arc(r() * W, r() * H * .5, .5 + r() * 1.1, 0, 7); g.fill(); }
-    g.globalAlpha = 1;
-    // luna-adorno colgada del cielo
-    const R = Math.min(W * .27, H * .16, 150), mx = W - Math.min(W * .1, 190), my = H * .5;
-    g.strokeStyle = '#ffffff70'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(mx, 0); g.lineTo(mx, my - R * 1.2); g.stroke();
-    g.fillStyle = '#d9c4b8'; g.fillRect(mx - R * .14, my - R * 1.14, R * .28, R * .2); g.beginPath(); g.arc(mx, my - R * 1.2, R * .08, 0, 7); g.strokeStyle = '#d9c4b8'; g.lineWidth = 3; g.stroke();
-    g.save(); g.beginPath(); g.arc(mx, my, R, 0, 7); g.clip();
-    const l = g.createLinearGradient(mx - R, my - R, mx + R, my + R); l.addColorStop(0, '#ffe3d6'); l.addColorStop(1, '#e58a86'); g.fillStyle = l; g.fillRect(mx - R, my - R, 2 * R, 2 * R);
-    g.fillStyle = '#c9606a66'; for (const k of [-.45, .05, .5]) { g.beginPath(); g.ellipse(mx, my + k * R, R * 1.2, R * .11, -.18, 0, 7); g.fill(); }
-    g.fillStyle = '#5b2a4a40'; g.beginPath(); g.arc(mx, my, R, 0, 7); g.closePath(); g.moveTo(mx + R * .82, my - R * .25); g.arc(mx - R * .3, my - R * .25, R * 1.12, 0, 7, true); g.fill('evenodd');
-    g.restore();
-    loma(g, H * .69, 22, 1, '#b7c3d0', '#8fb0c0'); for (let i = 0; i < W / 26; i++) pino(g, r() * W, H * .71 + r() * 14, 34 + r() * 26, '#3f7484', '#7fa9b4');
-    loma(g, H * .765, 18, 3.4, '#d9e6ee', '#a9cbd8'); for (let i = 0; i < W / 60; i++) { const e = i % 2 ? W : 0, p = e + (e ? -1 : 1) * r() * W * .34; pino(g, p, H * .8 + r() * 24, 80 + r() * 60, '#134a58', '#cfe4ea'); }
-    loma(g, H * .86, 12, 5, '#f4f9fc', '#c4dfe8');
+    for (let i = 0; i < 60; i++) { g.globalAlpha = .2 + r() * .5; g.fillStyle = '#fff'; g.beginPath(); g.arc(r() * W, r() * H * .4, .5 + r(), 0, 7); g.fill(); } g.globalAlpha = 1;
+    montañas(g, H * .72, H * .3, r, '#6f93a3', '#a9c3cc'); montañas(g, H * .74, H * .17, r, '#8fb0bd', '#dbe9ee');
+    // columnas de humo
+    for (const [k, t] of [[.12, 1], [.55, .7], [.9, 1.15]]) {
+      const y = H * .71, d = g.createLinearGradient(0, y, 0, y - 165 * t); d.addColorStop(0, '#4a3448b0'); d.addColorStop(1, '#4a344800'); g.fillStyle = d; g.beginPath();
+      for (let i = 0; i < 9; i++) { const cx = W * k + i * 7 * t + r() * 8, cy = y - i * 17 * t, R = (8 + i * 4) * t; g.moveTo(cx + R, cy); g.arc(cx, cy, R, 0, 7); } g.fill();
+    }
+    loma(g, H * .71, 9, 1, '#c5d6e0', '#a9cbd8');
   });
+  frente = lienzo(W, H, g => {
+    loma(g, H * .775, 12, 3.4, '#dfebf2', '#b4d2de');
+    // fuerte de hielo de los defensores
+    const f = Math.min(W * .2, 130), fy = H * .8; g.save(); g.translate(0, fy);
+    for (const [px, h, c1, c2] of [[0, 1.25, '#8fc9d4', '#d5f3f5'], [f * .5, .95, '#6fb3c2', '#bfe8ec'], [f * .95, .6, '#8fc9d4', '#e2f8f9']]) { g.fillStyle = c2; g.beginPath(); g.moveTo(px - f * .34, 20); g.lineTo(px - f * .2, -f * h * .8); g.lineTo(px, -f * h); g.lineTo(px + f * .3, 20); g.fill(); g.fillStyle = c1; g.beginPath(); g.moveTo(px, -f * h); g.lineTo(px + f * .06, 20); g.lineTo(px + f * .3, 20); g.fill(); }
+    g.strokeStyle = '#134a58'; g.lineWidth = 3; g.beginPath(); g.moveTo(f * .5, -f * .9); g.lineTo(f * .5, -f * 1.45); g.stroke(); g.fillStyle = '#d42a48'; g.beginPath(); g.moveTo(f * .5, -f * 1.45); g.quadraticCurveTo(f * .75, -f * 1.5, f * .95, -f * 1.32); g.quadraticCurveTo(f * .7, -f * 1.28, f * .5, -f * 1.2); g.fill(); g.restore();
+    // trinchera con defensores de bufanda
+    const ty = H * .835; g.fillStyle = '#7fa9b8'; g.beginPath(); g.moveTo(0, ty - 4); g.quadraticCurveTo(W * .25, ty - 12, W * .5, ty + 3); g.quadraticCurveTo(W * .75, ty + 12, W, ty); g.lineTo(W, ty + 30); g.lineTo(0, ty + 30); g.fill();
+    const n = Math.max(4, Math.min(12, W / 75 | 0)); for (let i = 0; i < n; i++) { const p = (i + .5) / n * W; if (Math.abs(p - W / 2) < 60) continue; const y = ty + Math.sin(p / W * 6.28 + 3.6) * 7, q = PAPEL[i % 3][0];
+      g.fillStyle = '#134a58'; g.beginPath(); g.roundRect(p - 8, y - 4, 16, 26, 6); g.fill(); g.fillStyle = '#fff1e6'; g.beginPath(); g.arc(p, y - 9, 8, 0, 7); g.fill(); g.fillStyle = '#134a58'; g.fillRect(p, y - 12, 9, 5); g.fillStyle = q; g.beginPath(); g.arc(p, y - 12, 8, Math.PI, 0); g.fill(); g.beginPath(); g.arc(p, y - 21, 3, 0, 7); g.fill();
+      g.strokeStyle = q; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(p + 5, y - 1); g.quadraticCurveTo(p - 8, y + 2, p - 17, y - 4); g.stroke(); g.strokeStyle = '#6b3b2b'; g.lineWidth = 3.5; g.beginPath(); g.moveTo(p + 2, y + 5); g.lineTo(p + 22, y - 3); g.stroke(); }
+    loma(g, H * .87, 9, 5, '#f8fcfe', '#c4dfe8');
+  });
+  const k = Math.max(.62, Math.min(1.25, H / 800)), an = Math.min(1, W / 700);
+  rodador = pintarRodador(); trineo = pintarTrineo();
+  tropas = [{ i: rodador, x: .84, y: .735, k: .62 * k, v: -2.5 }, { i: rodador, x: .47, y: .745, k: .5 * k, v: -2 }, { i: rodador, x: .97, y: .785, k: 1.02 * k, v: -3.5 }, { i: trineo, x: .3, y: .775, k: .55 * k, v: 16 }, { i: trineo, x: .05, y: .79, k: .75 * k, v: 24 }].filter((_, i) => i !== 1 || an > .7).map(t => ({ ...t, x: t.x * W, y: t.y * H }));
+  tiros = []; golpes = []; proximo = 0;
   // montículo que tapa la hoja clavada
   monte = lienzo(220, 90, g => {
     const c = g.createLinearGradient(0, 0, 0, 90); c.addColorStop(0, '#fff'); c.addColorStop(1, '#d3e7ee');
@@ -216,8 +257,24 @@ function mover(dt, ya) {
 }
 
 /* ---------- cuadro a cuadro ---------- */
+function batalla(dt, ya) {
+  for (const t of tropas) {
+    const w = t.i.w * t.k, h = t.i.h * t.k;
+    if (!calmo) { t.x += t.v * dt; if (t.v < 0 && t.x < W * .4) t.v = -t.v * .8; else if (t.v < 0 === false && t.i === rodador && t.x > W * .98) t.v = -Math.abs(t.v) * 1.25; if (t.i === trineo && t.x > W + w) t.x = -w; }
+    x.drawImage(t.i, t.x - w / 2, t.y - h + (calmo ? 0 : Math.sin(ya / 260 + t.k * 9) * 1.2), w, h);
+  }
+  if (!calmo && ya > proximo) {
+    proximo = ya + azar(260, 800); const ida = Math.random() < .5, m = tropas.filter(t => t.i === rodador), e = m[Math.random() * m.length | 0];
+    const boca = { x: e.x - e.i.w * e.k * .46, y: e.y - e.i.h * e.k * .5 }, abajo = { x: azar(0, W * .45), y: H * azar(.76, .81) }, casco = { x: e.x + azar(-20, 20), y: e.y - e.i.h * e.k * azar(.45, .7) };
+    tiros.push({ a: ida ? abajo : boca, b: ida ? casco : abajo, c: ida ? '#b9fff9' : '#ff7a62', t: 0 });
+  }
+  x.lineCap = 'round';
+  tiros = tiros.filter(t => { t.t += dt * 2.6; if (t.t >= 1) { golpes.push({ ...t.b, t: 0, c: t.c }); return false; } const f = u => [t.a.x + (t.b.x - t.a.x) * u, t.a.y + (t.b.y - t.a.y) * u]; x.strokeStyle = t.c; x.lineWidth = 3.5; x.beginPath(); x.moveTo(...f(Math.max(0, t.t - .14))); x.lineTo(...f(t.t)); x.stroke(); return true; });
+  golpes = golpes.filter(g => (g.t += dt * 2) < 1);
+  for (const g of golpes) { x.globalAlpha = 1 - g.t; x.fillStyle = '#fff4ea'; x.beginPath(); x.arc(g.x, g.y, 5 + g.t * 14, 0, 7); x.fill(); x.fillStyle = g.c; for (let i = 0; i < 6; i++) { x.beginPath(); x.arc(g.x + Math.cos(i * 1.05) * g.t * 26, g.y + Math.sin(i * 1.05) * g.t * 20 - g.t * 8, 3.5 * (1 - g.t) + 1, 0, 7); x.fill(); } } x.globalAlpha = 1;
+}
 function dibujar(dt, ya) {
-  x.setTransform(D, 0, 0, D, 0, 0); x.drawImage(fondo, 0, 0, W, H);
+  x.setTransform(D, 0, 0, D, 0, 0); x.drawImage(fondo, 0, 0, W, H); batalla(dt, ya); x.drawImage(frente, 0, 0, W, H);
   x.fillStyle = '#fff'; for (const c of copos) { c.y += c.v * dt; c.x += Math.sin(ya / 1400 + c.f) * 12 * dt; if (c.y > H) { c.y = -4; c.x = azar(0, W); } x.globalAlpha = .75; x.beginPath(); x.arc(c.x, c.y, c.r, 0, 7); x.fill(); } x.globalAlpha = 1;
   const e = Math.min(1, (ya - G.nace) / 450), sube = calmo ? 0 : Math.pow(1 - e, 3) * 60;
   for (const r of G.regalos) {
