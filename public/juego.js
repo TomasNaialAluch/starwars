@@ -47,7 +47,7 @@ function volumen() {
 }
 // La música arranca en el menú: apenas abre si el navegador lo permite, o con el primer toque en cualquier parte.
 for (const t of ['pointerup', 'keydown']) addEventListener(t, () => { if (!ac || ac.state !== 'running' || (G.fase === 'sable' && musica.paused)) audio(); }, true);
-document.addEventListener('visibilitychange', () => { if (ac) volumen(); pausarVideo(document.hidden || $('ajustes').open); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && E.mano) soltar(); if (ac) volumen(); pausarVideo(document.hidden || $('ajustes').open); });
 function nota(f, t = 0, dur = .5, vol = .12, tipo = 'sine') {
   if (!ac) return;
   const o = ac.createOscillator(), g = ac.createGain(), s = ac.currentTime + t;
@@ -222,8 +222,8 @@ const PROP = 1280 / 538, altoCuadro = () => H < 520 ? 0 : Math.min(W / PROP, H *
 function ubicar() {
   if (!G.regalos.length) return;
   $('hueco').style.height = altoCuadro() + 'px';
-  const arriba = $('preg').getBoundingClientRect().bottom + (H < 640 ? 12 : 20), abajo = H - Math.max(170, Math.min(180, H * .19 + 30)), bajo = H < 520;
-  const cols = bajo ? 4 : 2, filas = 4 / cols, area = Math.min(W - 24, bajo ? 860 : 560), cw = area / cols, w = Math.min(cw - 16, 240), sep = H < 640 ? 10 : 20;
+  const arriba = $('preg').getBoundingClientRect().bottom + (H < 640 ? 12 : 20), abajo = H - bajo - Math.max(170, Math.min(180, H * .19 + 30)), chata = H < 520;
+  const cols = chata ? 4 : 2, filas = 4 / cols, area = Math.min(W - 24, chata ? 860 : 560), cw = area / cols, w = Math.min(cw - 16, 240), sep = H < 640 ? 10 : 20;
   const libre = Math.max(abajo - arriba, 70 * filas + sep * (filas - 1)), h = Math.min(w * .78, (libre - sep * (filas - 1)) / filas), paso = h + sep;
   const y0 = arriba + Math.min(14, (libre - h - paso * (filas - 1)) / 2);
   G.regalos.forEach((r, i) => {
@@ -232,12 +232,14 @@ function ubicar() {
     r.img = pintarPanel(r.txt, w, h, r.color);
   });
 }
+let topeD = 2.5, bajo = 0; // tope de nitidez (baja solo si el celular no da abasto) y franja que ocupa la barra del iPhone
 function medir() {
-  D = Math.min(devicePixelRatio || 1, 2.5); W = innerWidth; H = innerHeight; cv.width = W * D; cv.height = H * D;
-  L = Math.max(110, Math.min(200, H * .22)); reposo = { x: W / 2, y: H - 118 };
+  bajo = Math.min(40, parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--abajo')) || 0); marcoEscena = null;
+  D = Math.min(devicePixelRatio || 1, topeD); W = innerWidth; H = innerHeight; cv.width = W * D; cv.height = H * D;
+  L = G.fase === 'duelo' ? Math.max(120, Math.min(280, H * .3)) : Math.max(110, Math.min(200, H * .22)); reposo = { x: W / 2, y: H - 118 - bajo };
   cabina = null; pintarFondo(); pintarEspada(); pintarSelector(); if (!E.mano) { E.x = reposo.x; E.y = reposo.y; }
   copos = Array.from({ length: calmo ? 0 : 46 }, () => ({ x: azar(0, W), y: azar(0, H), r: azar(1, 2.8), v: azar(18, 46), f: azar(0, 6) }));
-  ubicar();
+  ubicar(); medirDuelo(); if (G.fase === 'duelo') D3?.medir();
 }
 
 /* ---------- intro: un minuto de espacio visto desde la cabina ---------- */
@@ -351,8 +353,11 @@ function empezar(conIntro) {
 }
 function marcador() {
   $('num').textContent = `${G.i + 1} de ${G.lista.length}`; $('pts').textContent = G.pts;
-  $('vidas').setAttribute('aria-label', `${G.vidas} vidas`);
-  $('vidas').innerHTML = [0, 1, 2].map(i => i < G.vidas ? '<svg class="viva" viewBox="0 0 20 26"><path d="M10 0 19 7 10 26 1 7z" fill="#1fb9c4"/><path d="M10 0 14 8 10 26 6 8z" fill="#7ff3f5"/><path d="M10 0 6 8 1 7z" fill="#c9ffff"/><path d="M14 8 19 7 10 26z" fill="#0d8a98"/></svg>' : '<svg viewBox="0 0 20 26"><path d="M10 0 19 7 10 26 1 7z" fill="#5f8fa3"/><path d="M10 0 14 8 10 26 6 8z" fill="#6f9fb2"/></svg>').join('');
+  pintarVidas(G.vidas);
+}
+function pintarVidas(n) {
+  $('vidas').setAttribute('aria-label', `${n} vidas`);
+  $('vidas').innerHTML = [0, 1, 2].map(i => i < n ? '<svg class="viva" viewBox="0 0 20 26"><path d="M10 0 19 7 10 26 1 7z" fill="#1fb9c4"/><path d="M10 0 14 8 10 26 6 8z" fill="#7ff3f5"/><path d="M10 0 6 8 1 7z" fill="#c9ffff"/><path d="M14 8 19 7 10 26z" fill="#0d8a98"/></svg>' : '<svg viewBox="0 0 20 26"><path d="M10 0 19 7 10 26 1 7z" fill="#5f8fa3"/><path d="M10 0 14 8 10 26 6 8z" fill="#6f9fb2"/></svg>').join('');
 }
 function siguiente() {
   $('dato').hidden = true;
@@ -397,7 +402,7 @@ function preguntar() {
 function resolver(ok, titulo) {
   G.fase = 'dato'; G.leido = performance.now() + 900; G.espera = performance.now() + (ok ? 5000 : 6500);
   if (ok) { G.racha++; G.bien++; G.pts += 100 + Math.ceil(G.t) * 5 + (G.racha - 1) * 25; campanas(); navigator.vibrate?.(35); }
-  else { G.racha = 0; G.vidas--; error(); navigator.vibrate?.([60, 50, 60]); }
+  else { G.racha = 0; G.vidas--; cargar3D(); error(); navigator.vibrate?.([60, 50, 60]); }
   const b = document.createElement('b'); b.textContent = titulo; $('dato').replaceChildren(b, G.q.d); $('dato').className = ok ? '' : 'mal'; $('dato').hidden = false; marcador();
 }
 function cortar(r, p, ang) {
@@ -406,12 +411,13 @@ function cortar(r, p, ang) {
   for (let i = 0; i < (calmo ? 8 : 34); i++) { const a = azar(0, 6.3), v = azar(60, 330); chispas.push({ x: p.x, y: p.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 80, t: 0, dur: azar(.5, 1.1), c: [PAPEL[r.color][0], PAPEL[r.color][1], SABLES[sable].c][i % 3], r: azar(2, 5) }); }
   resolver(r.ok, r.ok ? (G.racha >= 2 ? `¡Correcto! Racha de ${G.racha + 1}` : '¡Correcto!') : `Era: ${G.q.r[0]}`);
 }
-function terminar() {
+// duelo: sin definir al terminar la trivia, 'gano' o 'cayo' al volver del duelo
+function terminar(duelo) {
   G.fase = 'fin'; G.regalos = []; soltar(); document.body.classList.remove('jugando'); $('hud').hidden = $('teclas').hidden = true; $('fin').hidden = false;
   let rec = 0; try { rec = +localStorage.tajo || 0; localStorage.tajo = Math.max(rec, G.pts); } catch { }
-  $('rango').textContent = G.bien === G.lista.length ? 'Filo legendario' : G.bien >= G.lista.length * .7 ? 'Gran espadachín' : G.bien >= G.lista.length * .4 ? 'Buen pulso' : 'A practicar';
-  const gano = G.vidas > 0;
-  $('msj').textContent = gano ? (nombre ? nombre + ': ' : '') + REGALO.mensaje : REGALO.siPierde; $('firma').textContent = gano ? REGALO.firma : '';
+  $('rango').textContent = duelo ? (duelo === 'gano' ? 'Duelo ganado' : 'Te vencieron') : G.bien === G.lista.length ? 'Filo legendario' : G.bien >= G.lista.length * .7 ? 'Gran espadachín' : G.bien >= G.lista.length * .4 ? 'Buen pulso' : 'A practicar';
+  const gano = G.vidas > 0 || duelo === 'gano', chance = !gano && !duelo; $('pelear').hidden = !chance; $('otra').className = chance ? 'cambiar' : 'b';
+  $('msj').textContent = gano ? (nombre ? nombre + ': ' : '') + REGALO.mensaje : chance ? REGALO.ultima : REGALO.siPierde; $('firma').textContent = gano ? REGALO.firma : '';
   $('total').textContent = G.pts; $('res').textContent = `${G.bien} de ${G.lista.length} correctas. ${G.pts > rec ? 'Es tu nuevo récord.' : `Tu récord es ${rec}.`}`;
 }
 
@@ -421,16 +427,17 @@ const FUERA = 280, PRENDE = 800, LISTO = 1050;
 const soltar = () => { if (E.prendida) sonar('apaga', .4); E.mano = E.prendida = false; E.punta = null; E.suelta = 0; };
 function agarrar(px, py, raton = false) { if (!E.mano) { E.saca = performance.now(); E.prendida = false; } E.mano = true; E.raton = raton; E.cx = E.x + Math.sin(E.a) * L; E.cy = E.y - Math.cos(E.a) * L; E.suelta = 0; E.tx = px; E.ty = py; E.gracia = Math.max(performance.now(), E.saca + LISTO) + 220; E.punta = null; }
 cv.addEventListener('pointerdown', e => {
-  audio(); if (G.fase !== 'juego' && G.fase !== 'dato') return;
+  audio(); if (!['juego', 'dato', 'duelo'].includes(G.fase)) return;
   if (G.fase === 'dato' && performance.now() > G.leido) G.espera = 0;
   if (e.pointerType === 'mouse') return;
+  if (E.mano && !E.raton && !E.suelta && e.pointerId !== E.id) return; // otro dedo no se lleva el sable
   // en pantalla táctil hay que agarrarla: vale toda la franja de nieve
-  if (e.clientY > H - 200 || Math.hypot(e.clientX - E.x, e.clientY - E.y) < 90) { E.id = e.pointerId; try { cv.setPointerCapture(e.pointerId); } catch { } agarrar(e.clientX, e.clientY); }
+  if (e.clientY > H - 200 - bajo || Math.hypot(e.clientX - E.x, e.clientY - E.y) < 90) { E.id = e.pointerId; try { cv.setPointerCapture(e.pointerId); } catch { } agarrar(e.clientX, e.clientY); }
   else E.aviso = performance.now() + 1500;
 });
 cv.addEventListener('pointermove', e => {
   const m = e.pointerType === 'mouse'; cv.classList.toggle('mouse', m);
-  if (m && (G.fase === 'juego' || G.fase === 'dato')) { if (!E.mano || !E.raton) agarrar(e.clientX, e.clientY, true); E.tx = e.clientX; E.ty = e.clientY; }
+  if (m && ['juego', 'dato', 'duelo'].includes(G.fase)) { if (!E.mano || !E.raton) agarrar(e.clientX, e.clientY, true); E.tx = e.clientX; E.ty = e.clientY; }
   else if (E.mano && e.pointerId === E.id) { E.tx = e.clientX; E.ty = e.clientY; }
 });
 for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => { if (e.pointerId === E.id && e.pointerType !== 'mouse') E.suelta = performance.now() + 90; });
@@ -441,7 +448,7 @@ function mover(dt, ya) {
   if (E.suelta && ya > E.suelta) soltar();
   const t = E.mano ? ya - E.saca : 0, listo = E.mano && t >= LISTO;
   if (E.mano && !E.prendida && t >= PRENDE) { E.prendida = true; sonar('enciende', .6); libre = ya + 500; }
-  const m = listo && E.raton, ox = m ? E.cx : E.x, oy = m ? E.cy : E.y, k = 1 - Math.exp(-dt * (listo ? Math.min(45, 12 + (t - LISTO) * .15) : E.mano ? 14 : 9)), d = listo ? { x: E.tx, y: E.ty } : E.mano ? { x: W / 2, y: reposo.y - 75 } : reposo;
+  const m = listo && E.raton, ox = m ? E.cx : E.x, oy = m ? E.cy : E.y, k = 1 - Math.exp(-dt * (listo ? (t - LISTO > 300 ? 1e4 : 12 + (t - LISTO) * .15) : E.mano ? 14 : 9)), d = listo ? { x: E.tx, y: E.ty } : E.mano ? { x: W / 2, y: reposo.y - 75 } : reposo;
   // con el dedo se lleva la empuñadura; con el mouse el cursor es la punta, así corta justo donde apunta
   if (m) { E.cx += (d.x - E.cx) * k; E.cy += (d.y - E.cy) * k; } else { E.x += (d.x - E.x) * k; E.y += (d.y - E.y) * k; }
   E.luz += ((E.prendida ? 1 : 0) - E.luz) * Math.min(1, dt * 16); E.vx += (((m ? E.cx : E.x) - ox) / dt - E.vx) * Math.min(1, dt * 18);
@@ -478,10 +485,22 @@ function explosiones(ya) {
     const t = calmo ? .35 : (ya + f) % 4200 / 4200, z = k * (.55 + .5 * Math.sqrt(t)) * Math.min(1, H / 760); x.globalAlpha = Math.min(1, t * 12) * Math.max(0, 1 - t * t * 1.15); x.drawImage(explosion, px * W - 75 * z, py * H - 104 * z, 150 * z, 130 * z);
   }); x.globalAlpha = 1;
 }
+let marcoEscena = null;
+function pintarMarco(w, h) { // el resplandor se pinta una sola vez: calcularlo en cada cuadro traba los celulares lentos
+  if (marcoEscena && marcoEscena.w === w + 40 && marcoEscena.h === h + 40) return marcoEscena;
+  return marcoEscena = lienzo(w + 40, h + 40, g => { g.translate(20, 20); g.shadowColor = '#8fdcff'; g.shadowBlur = 12 * D; g.strokeStyle = '#eef8ff'; g.lineWidth = 3; g.beginPath(); g.roundRect(0, 0, w, h, 13); g.stroke(); g.shadowBlur = 0; g.strokeStyle = '#8fb6d0'; g.lineWidth = 1; g.beginPath(); g.roundRect(3, 3, w - 6, h - 6, 10); g.stroke(); });
+}
+// Si el celular no llega a dibujar a tiempo durante el juego, baja la nitidez en vez de trabarse.
+const ritmo = { n: 0, s: 0 };
+function cuidarRitmo(ms) {
+  if (topeD <= 1.5 || D <= 1.5 || ms > 250 || (G.fase !== 'juego' && G.fase !== 'duelo')) { ritmo.n = ritmo.s = 0; return; }
+  ritmo.s += ms; if (++ritmo.n < 90) return;
+  if (ritmo.s / ritmo.n > 24) { topeD = Math.max(1.5, D - .5); medir(); } ritmo.n = ritmo.s = 0;
+}
 function dibujar(dt, ya) {
   x.setTransform(D, 0, 0, D, 0, 0); if (G.fase === 'intro') return dibujarIntro(dt, ya);
-  x.drawImage(fondo, 0, 0, W, H); if (G.fase !== 'escena') explosiones(ya);
-  x.fillStyle = '#fff'; for (const c of copos) { c.y += c.v * dt; c.x += Math.sin(ya / 1400 + c.f) * 12 * dt; if (c.y > H) { c.y = -4; c.x = azar(0, W); } x.globalAlpha = .75; x.beginPath(); x.arc(c.x, c.y, c.r, 0, 7); x.fill(); } x.globalAlpha = 1;
+  const tres = G.fase === 'duelo' && D3 && D3.listo; if (tres) dibujarDuelo(dt); else { x.drawImage(fondo, 0, 0, W, H); if (G.fase !== 'escena') explosiones(ya); }
+  x.fillStyle = '#fff'; if (!tres) for (const c of copos) { c.y += c.v * dt; c.x += Math.sin(ya / 1400 + c.f) * 12 * dt; if (c.y > H) { c.y = -4; c.x = azar(0, W); } x.globalAlpha = .75; x.beginPath(); x.arc(c.x, c.y, c.r, 0, 7); x.fill(); } x.globalAlpha = 1;
   const e = G.fase === 'escena' ? 0 : Math.max(0, Math.min(1, (ya - G.nace) / 450));
   if (G.fase === 'escena' || G.fase === 'juego' || G.fase === 'dato') { // la escena grande, que después sube y queda en pausa sobre la pregunta
     // llena la pantalla recortando hasta un 15 %; si hace falta recortar más, deja franjas
@@ -490,7 +509,7 @@ function dibujar(dt, ya) {
     if (e < 1) { x.globalAlpha = 1 - s; x.fillStyle = '#05090d'; x.fillRect(0, 0, W, H); x.globalAlpha = 1; }
     if (w > 1 && (f === video ? video.readyState > 1 : f && f.naturalWidth)) {
       x.save(); x.translate(W / 2, H / 2 + (hy + fh / 2 - H / 2) * s); if (G.rotado) x.rotate(Math.PI / 2 * (1 - s)); x.save(); x.beginPath(); x.roundRect(-w / 2, -h / 2, w, h, 13 * s); x.clip(); const k = Math.max(w, h * PROP); x.drawImage(f, -k / 2, -k / PROP / 2, k, k / PROP); x.restore();
-      if (s > 0) { x.globalAlpha = s; x.shadowColor = '#8fdcff'; x.shadowBlur = 12 * D; x.strokeStyle = '#eef8ff'; x.lineWidth = 3; x.beginPath(); x.roundRect(-w / 2, -h / 2, w, h, 13); x.stroke(); x.shadowBlur = 0; x.strokeStyle = '#8fb6d0'; x.lineWidth = 1; x.beginPath(); x.roundRect(-w / 2 + 3, -h / 2 + 3, w - 6, h - 6, 10); x.stroke(); }
+      if (s > 0) { const m = pintarMarco(fw, fh), q = 20; x.globalAlpha = s; x.drawImage(m, -w / 2 - q * w / fw, -h / 2 - q * h / fh, w * m.w / fw, h * m.h / fh); }
       x.restore();
     }
   }
@@ -516,18 +535,20 @@ function dibujar(dt, ya) {
     x.drawImage(m.img, -m.w / 2 - M, -m.h / 2 - M, m.img.w, m.img.h);
     if (m.t < .35) { x.translate(m.px, m.py); x.rotate(m.ang); x.fillStyle = '#fff'; x.shadowColor = SABLES[sable].c; x.shadowBlur = 14 * D; x.fillRect(-m.w * .65, -2, m.w * 1.3, 4); } x.restore();
   }
+  if (G.fase === 'duelo' && !tres) dibujarDuelo(dt);
   chispas = chispas.filter(c => (c.t += dt) < c.dur);
   for (const c of chispas) { c.vy += 420 * dt; c.x += c.vx * dt; c.y += c.vy * dt; x.globalAlpha = 1 - c.t / c.dur; x.fillStyle = c.c; x.save(); x.translate(c.x, c.y); x.rotate(c.t * 9); x.fillRect(-c.r, -c.r / 2, c.r * 2, c.r); x.restore(); } x.globalAlpha = 1;
   x.lineCap = 'round'; for (let i = 1; i < estela.length; i++) { const k = i / estela.length; x.globalAlpha = k * .6; x.strokeStyle = SABLES[sable].c; x.lineWidth = 12 * k; x.beginPath(); x.moveTo(estela[i - 1].x, estela[i - 1].y); x.lineTo(estela[i].x, estela[i].y); x.stroke(); } x.globalAlpha = 1;
-  if (!['inicio', 'juego', 'dato'].includes(G.fase)) return;
+  if (!['inicio', 'juego', 'dato', 'duelo'].includes(G.fase)) return;
   if (G.fase === 'inicio' && H < 560) return; // apaisado: no entra junto al botón
   const y0 = G.fase === 'inicio' ? $('jugar').getBoundingClientRect().top - reposo.y - espada.base - 78 : 0; // apoyado justo arriba del botón
-  const nieve = () => x.drawImage(monte, 0, reposo.y + y0 + espada.base - 24, W, 340); const enterrado = !E.mano || ya - E.saca < FUERA; if (!enterrado) nieve();
+  const nieve = () => { const b = G.fase === 'duelo' ? DU.baja * 210 : 0; if (b < 200) x.drawImage(monte, 0, reposo.y + y0 + b + espada.base - 24, W, 340); }; const enterrado = !E.mano || ya - E.saca < FUERA; if (!enterrado) nieve();
   x.save(); x.translate(E.x, E.y + y0); x.rotate(E.a);
   if (E.luz > .03) { const h = rayo.h - 25; x.save(); x.translate(0, -espada.base); x.scale(1, E.luz); x.drawImage(rayo, -rayo.w / 2, -h, rayo.w, rayo.h); x.restore(); }
   x.drawImage(espada, -espada.ox, -espada.oy, espada.w, espada.h); x.restore();
   if (enterrado) nieve();
-  if (G.fase === 'juego') { x.font = "700 20px Barlow,sans-serif"; x.textAlign = 'center'; x.fillStyle = '#12263f'; x.fillText(!E.mano ? 'Agarrá el sable' : 'Tres tajos rompen la respuesta', W / 2, H - 14); }
+  if (G.fase === 'duelo') cartelDuelo();
+  if (G.fase === 'juego') { x.font = "700 20px Barlow,sans-serif"; x.textAlign = 'center'; x.fillStyle = '#12263f'; x.fillText(!E.mano ? 'Agarrá el sable' : 'Tres tajos rompen la respuesta', W / 2, H - 14 - bajo); }
 }
 let antes = performance.now();
 // Si el video no avanza (el celular lo frenó o no hay señal) no hay que quedar trabado: primero aparece el botón para verlo y después se sigue a la pregunta.
@@ -540,16 +561,18 @@ function vigilar(dt) {
 function cuadro(ya) {
   requestAnimationFrame(cuadro); // primero: si algo falla al dibujar, el juego no queda congelado
   if ($('ajustes').open) { G.nace += ya - antes; G.espera += ya - antes; G.giro += ya - antes; antes = ya; dibujar(0, ya); return; } // en pausa mientras se ajusta el volumen
+  cuidarRitmo(ya - antes);
   const dt = Math.max(.001, Math.min(.034, (ya - antes) / 1000)); antes = ya;
   if (G.fase === 'juego') { G.t -= dt; $('t').firstElementChild.style.transform = `scaleX(${Math.max(0, G.t / SEGUNDOS)})`; $('t').className = G.t < 5 ? 'poco' : ''; if (G.t <= 0) resolver(false, `Se acabó el tiempo. Era: ${G.q.r[0]}`); }
   if (G.fase === 'girar' && ya > G.giro) arrancar();
   if (G.fase === 'dato' && ya > G.espera) siguiente();
-  vigilar(dt); mover(dt, ya); dibujar(dt, ya);
+  vigilar(dt); mover(dt, ya); if (G.fase === 'duelo') avanzarDuelo(dt); dibujar(dt, ya);
 }
 const nombre = REGALO.para || new URLSearchParams(location.search).get('para') || '';
 $('para').textContent = nombre ? `Un regalo para ${nombre}` : 'Un regalo de tu amigo invisible';
 $('sables').replaceChildren(...SABLES.map((s, i) => { const b = document.createElement('button'), n = document.createElement('span'); n.textContent = s.n; b.append(document.createElement('canvas'), n); b.onclick = () => elegir(i); return b; }));
 for (const b of document.querySelectorAll('.cambiar')) b.onclick = cambiarSable;
+$('pelear').onclick = () => { audio(); empezarDuelo(); };
 $('jugar').onclick = $('otra').onclick = e => { if (celu() && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => { }); empezar(e.currentTarget.id === 'jugar'); }; // Android esconde la barra del navegador; el iPhone no lo permite
 $('son').onclick = () => { audio(); soltar(); $('ajustes').showModal(); pausarVideo(true); };
 video.onended = video.onerror = $('saltar').onclick = finEscena; $('girado').onclick = () => { if (G.fase === 'girar') arrancar(); else preguntar(); }; $('ver').onclick = () => { audio(); G.trabado = 0; verEscena(); };

@@ -4,6 +4,7 @@ const REGALO = {
   // Se gana al terminar la trivia con al menos una vida. Solo ahí se revela quién hizo el regalo.
   mensaje: '¡Feliz Navidad! Soy Tomás, tu amigo invisible. Hice esta trivia especialmente para vos.',
   firma: 'Tomás',
+  ultima: 'Te queda una chance de saber quién es tu amigo invisible: vencé a los soldados del Imperio en tres niveles.',
   siPierde: 'Todavía no vas a saber quién es tu amigo invisible. Ganá la trivia para descubrirlo.',
 };
 
