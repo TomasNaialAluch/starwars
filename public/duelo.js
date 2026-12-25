@@ -4,11 +4,12 @@
 /* ---------- dificultad ---------- */
 // total: soldados del nivel · juntos: a la vez · blancos: círculos a la vez · apunta: aviso antes de tirar (s) · llega: lo que tarda el láser en llegarte (s)
 // pausa: descanso de cada soldado (s) · hueco: mínimo entre tiros (s) · rafaga: tiros seguidos · angulo: cuánto se puede errar el golpe · camina: m
-// jefes: con cuántos caídos sale el soldado de la nieve, el del láser sostenido
+// circulos: marca el lugar del sable con un círculo; sin eso queda solo la línea, y el sable va donde termina
+// jefes: con cuántos caídos sale el soldado de la nieve, el del láser sostenido · maquina: el que sale es el AT-AT, y con él termina el nivel
 const NIVELES = [
-  { total: 6, juntos: 2, blancos: 1, apunta: .9, llega: 1, pausa: [.5, 1], hueco: .5, rafaga: 1, angulo: 50, camina: 0 },
+  { total: 6, juntos: 2, blancos: 1, circulos: true, apunta: .9, llega: 1, pausa: [.5, 1], hueco: .5, rafaga: 1, angulo: 50, camina: 0 },
   { total: 10, juntos: 3, blancos: 2, apunta: .75, llega: .8, pausa: [.4, .9], hueco: .62, rafaga: 1, angulo: 42, camina: .1, jefes: [3, 7] },
-  { total: 15, juntos: 4, blancos: 3, apunta: .6, llega: .65, pausa: [.3, .7], hueco: .42, rafaga: 2, angulo: 36, camina: .22 },
+  { total: 12, juntos: 4, blancos: 3, apunta: .6, llega: .65, pausa: [.3, .7], hueco: .42, rafaga: 2, angulo: 36, camina: .22, jefes: [8], maquina: true },
 ];
 const ALCANCE = () => Math.max(46, Math.min(70, OJOS.ancho * .15)); // px a cada lado de la hoja: la zona que golpea es mucho más ancha que el sable que se ve
 const GOLPE_MIN = 160; // px/s: desde acá el movimiento elige a qué soldado va; más lento, vuelve al que tiró
@@ -23,19 +24,20 @@ function medirDuelo() { OJOS.f = H * (H < 520 ? 1.45 : .95); OJOS.hor = H * (H <
 const proy = (px, py, d) => ({ x: W / 2 + (px - OJOS.x) * OJOS.f / d, y: OJOS.hor + (OJOS.y - py) * OJOS.f / d });
 const alMundo = (sx, sy, d) => ({ x: OJOS.x + (sx - W / 2) * d / OJOS.f, y: OJOS.y - (sy - OJOS.hor) * d / OJOS.f, d });
 // u: columna en pantalla · d: distancia
-const PUESTOS = [{ u: -.31, d: 5.4 }, { u: .31, d: 5.8 }, { u: .01, d: 7.4 }, { u: -.18, d: 10 }, { u: .19, d: 10.8 }, { u: -.1, d: 4.8, jefe: true }];
+const PUESTOS = [{ u: -.31, d: 5.4 }, { u: .31, d: 5.8 }, { u: .01, d: 7.4 }, { u: -.18, d: 10 }, { u: .19, d: 10.8 }, { u: -.1, d: 4.8, jefe: true }, { u: 0, d: 14, jefe: true, maquina: true }];
 const ALTO = 1.6, HUNDE = .1; // alto del recorte y cuánto queda bajo la nieve
 // boca: punta del arma, como parte del recorte · alto: tamaño respecto de los demás · cuerpo: por dónde pasa el cuerpo a lo ancho
-const TROPA = [['1', .88, .35], ['2', .8, .42], ['3', .8, .38], ['4', .9, .3], ['nieve', .983, .096, 1.2, .62]].map(([f, bx, by, alto = 1, cuerpo = .5]) => { const img = new Image(); img.src = `soldados/${f}.webp`; return { img, boca: [bx, by], alto, cuerpo }; });
-const JEFE = TROPA.length - 1, AGUANTE = [2.6, 3.4], QUEMA = .8; // s que hay que sostener (primera y segunda vez) · s sin cubrir que cuestan una vida
+const TROPA = [['1', .88, .35], ['2', .8, .42], ['3', .8, .38], ['4', .9, .3], ['nieve', .983, .096, 1.2, .62], ['maquina', .564, .58, 3.4]].map(([f, bx, by, alto = 1, cuerpo = .5]) => { const img = new Image(); img.src = `soldados/${f}.webp`; return { img, boca: [bx, by], alto, cuerpo }; });
+const JEFE = 4, MAQUINA = 5, IMPACTOS = 10; // golpes que aguanta la máquina
+const CANONES = [[.564, .58], [.735, .58]], AGUANTE = [2.6, 3.4], QUEMA = .8; // s que hay que sostener (primera y segunda vez) · s sin cubrir que cuestan una vida
 const puestoX = p => p.u * OJOS.ancho * p.d / OJOS.f;
 
 const DU = { nivel: 0, vidas: 3, faltan: 0, caidos: 0, t: 0, cartel: 0, tiro: 0, dolor: 0, soldados: [], rayos: [], hoja: null, golpes: [], fin: 0, baja: 0 };
 let D3 = null, cargando3D = null; // escena WebGL; si el celular no puede, se dibuja en 2D con la misma perspectiva
-function cargar3D() { return cargando3D ||= import('./duelo3d.js?v=3').then(m => { D3 = m.crear(); D3.medir(); }).catch(e => { console.warn('Duelo sin WebGL:', e); D3 = null; }); }
+function cargar3D() { return cargando3D ||= import('./duelo3d.js?v=4').then(m => { D3 = m.crear(); D3.medir(); }).catch(e => { console.warn('Duelo sin WebGL:', e); D3 = null; }); }
 
 function empezarDuelo() {
-  G.fase = 'duelo'; G.regalos = []; soltar(); estela.length = 0; Object.assign(DU, { vidas: 3, t: 0, dolor: 0, hoja: null, golpes: [], fin: 0, baja: 0 }); cargar3D();
+  G.fase = 'duelo'; G.regalos = []; soltar(); estela.length = 0; Object.assign(DU, { vidas: 3, t: 0, dolor: 0, hoja: null, golpes: [], fin: 0, baja: 0, tiembla: 0, choque: -9 }); cargar3D();
   $('fin').hidden = true; $('hud').hidden = false; document.body.classList.add('jugando', 'duelo'); volumen(); medir(); abrirNivel(0);
 }
 function abrirNivel(n) {
@@ -43,9 +45,9 @@ function abrirNivel(n) {
   marcadorDuelo();
 }
 function marcadorDuelo() {
-  const n = NIVELES[DU.nivel], q = n.total - DU.caidos;
-  $('num').textContent = `Nivel ${DU.nivel + 1} de ${NIVELES.length}`; $('pts').textContent = q === 1 ? 'Queda 1' : `Quedan ${q}`; pintarVidas(DU.vidas);
-  $('t').className = ''; $('t').firstElementChild.style.transform = `scaleX(${q / n.total})`;
+  const n = NIVELES[DU.nivel], q = n.total - DU.caidos, m = jefe()?.tipo === MAQUINA ? jefe() : null;
+  $('num').textContent = `Nivel ${DU.nivel + 1} de ${NIVELES.length}`; $('pts').textContent = m ? `Golpes: ${m.aguanta}` : q === 1 ? 'Queda 1' : `Quedan ${q}`; pintarVidas(DU.vidas);
+  $('t').className = ''; $('t').firstElementChild.style.transform = `scaleX(${m ? m.aguanta / IMPACTOS : q / n.total})`;
 }
 function cerrarDuelo(gano) { zumbar(0); DU.soldados = []; DU.rayos = []; document.body.classList.remove('duelo'); terminar(gano ? 'gano' : 'cayo'); medir(); if (gano) campanas(); }
 
@@ -69,9 +71,14 @@ function chispear(px, py, n, colores, v = 260) {
 }
 
 /* ---------- soldados ---------- */
+const llegada = s => { const k = Math.min(1, s.vida / 2.8); return 1 - (1 - k) * (1 - k); };
 function lugar(s) { // dónde está en el mundo; sale desde atrás de su montículo
   const p = PUESTOS[s.puesto], t = TROPA[s.tipo], prop = t.img.naturalWidth ? t.img.naturalWidth / t.img.naturalHeight : .52, h = ALTO * t.alto, w = h * prop;
   const sale = 1 - Math.pow(1 - Math.min(1, s.vida / .5), 3), n = NIVELES[DU.nivel];
+  if (s.tipo === MAQUINA) { // viene caminando desde el fondo
+    const e = llegada(s), d = p.d + (1 - e) * 24, paso = e < 1 && !calmo ? Math.abs(Math.sin(s.vida * 4.2)) * .12 : 0, pie = -.02 + paso - (s.cae ? s.cae * s.cae * 2.6 : 0), x0 = puestoX(p) * d / p.d, en = ([a, b]) => ({ x: x0 + w * (a - .5), y: pie + h * (1 - b), d: d - .3 });
+    return { x: x0, pie, d, w, h, bocas: CANONES.map(en), boca: en(CANONES[s.canon || 0]), pecho: en([.715, .4]) };
+  }
   const cuerpo = puestoX(p) + Math.sin(s.vida * 1.5 + s.f) * n.camina * (calmo || p.jefe ? 0 : 1), cx = cuerpo + w * (.5 - t.cuerpo), pie = -HUNDE - h * (1 - sale) + (calmo ? 0 : Math.sin(s.vida * 2.2 + s.f) * .012);
   return { x: cx, pie, d: p.d, w, h, boca: { x: cx - w / 2 + w * t.boca[0], y: pie + h * (1 - t.boca[1]), d: p.d - .15 }, pecho: { x: cuerpo, y: pie + h * .66, d: p.d } };
 }
@@ -80,12 +87,15 @@ function aparecer() {
   DU.soldados.push({ puesto: libres[Math.random() * libres.length | 0], tipo: Math.random() * JEFE | 0, vida: 0, f: azar(0, 6), espera: azar(.6, 1.2), apunta: 0, quedan: 0, va: null, cae: 0, tiro: -9 });
   DU.faltan--; DU.sale = DU.t + azar(.25, .7);
 }
-const jefe = () => DU.soldados.find(s => s.tipo === JEFE && !s.cae);
+const jefe = () => DU.soldados.find(s => s.tipo >= JEFE && !s.cae);
 const faltanJefes = () => (NIVELES[DU.nivel].jefes?.length || 0) - DU.jefes;
 const tocaJefe = () => faltanJefes() > 0 && DU.caidos >= NIVELES[DU.nivel].jefes[DU.jefes];
 function salirJefe() {
+  if (NIVELES[DU.nivel].maquina) {
+    DU.soldados.push({ puesto: PUESTOS.length - 1, tipo: MAQUINA, vida: 0, f: 0, espera: 3, apunta: 0, tiros: [], canon: 0, aguanta: IMPACTOS, lado: Math.random() < .5 ? -1 : 1, pisa: 0, cae: 0, tiro: -9 }); DU.jefes++; DU.faltan = 0; return marcadorDuelo();
+  }
   const lado = (E.punta ? (E.x + E.punta.x) / 2 : W / 2) > W / 2 ? -1 : 1, va = { x: W / 2 + lado * OJOS.ancho * .27, y: H * .6 }; // del lado contrario al sable
-  DU.soldados.push({ puesto: PUESTOS.length - 1, tipo: JEFE, vida: 0, f: 0, espera: .7, apunta: 0, va, base: va.x, lado, vez: DU.jefes, sostiene: null, cae: 0, tiro: -9 }); DU.jefes++; DU.faltan--;
+  DU.soldados.push({ puesto: PUESTOS.length - 2, tipo: JEFE, vida: 0, f: 0, espera: .7, apunta: 0, va, base: va.x, lado, vez: DU.jefes, sostiene: null, cae: 0, tiro: -9 }); DU.jefes++; DU.faltan--;
 }
 // El láser sostenido: mientras el sable cubre el círculo se junta aguante; con el círculo descubierto te quema. Al completarlo, vuelve al soldado.
 function sostener(s, dt) {
@@ -97,6 +107,24 @@ function sostener(s, dt) {
     if (q.junta >= AGUANTE[s.vez ? 1 : 0]) { s.sostiene = null; zumbar(0); const a = alMundo(s.va.x, s.va.y, PLANO); DU.rayos.push({ en: { ...s.va }, previa: 0, de: a, a, t: 1, T: 1, p: { ...a }, dir: { x: 0, y: 0, d: 1 }, quien: s, va: s, vuelve: true }); chispear(s.va.x, s.va.y, 30, ['#fff', SABLES[sable].c], 420); sonar('corta', .6) || soplido(); DU.tiro = DU.t + .8; }
   } else if ((q.mal += dt) > QUEMA) { q.mal = -.35; herir(); }
 }
+// La máquina tira de a dos, uno de cada lado, así hay que llevar el sable de un costado al otro. Cuanto más dañada, más seguido.
+function avanzarMaquina(s, dt, armado) {
+  if (llegada(s) < 1 && (s.pisa -= dt) <= 0) { s.pisa = .75; DU.tiembla = DU.t + .22; nota(48, 0, .35, .3, 'triangle'); navigator.vibrate?.(35); }
+  for (const t of s.tiros) if ((t.apunta -= dt) <= 0) { t.sale = true; s.canon = t.canon; const b = lugar(s).boca; s.tiro = DU.t; DU.rayos.push({ en: { ...t.va }, previa: t.previa, de: b, a: alMundo(t.va.x, t.va.y, PLANO), t: 0, T: NIVELES[DU.nivel].llega, p: { ...b }, dir: null, quien: s, vuelve: false }); sonarLaser(.17, 700, b.x / 6); }
+  s.tiros = s.tiros.filter(t => !t.sale);
+  if (s.tiros.length || !armado || (s.espera -= dt) > 0) return;
+  const entre = .55 + .3 * s.aguanta / IMPACTOS;
+  for (let i = 0; i < 2; i++) { const a = .75 + i * entre; s.tiros.push({ va: { x: W / 2 + s.lado * OJOS.ancho * azar(.27, .35), y: H * azar(.52, .63) }, apunta: a, previa: a, canon: s.lado < 0 ? 0 : 1 }); s.lado *= -1; }
+  s.espera = .25 + .35 * s.aguanta / IMPACTOS;
+}
+function golpearMaquina(r) {
+  const s = r.va, l = lugar(s).pecho, q = proy(l.x, l.y, l.d); r.fuera = true; s.golpe = DU.t; s.aguanta--; DU.tiembla = DU.t + .15;
+  chispear(q.x + azar(-25, 25), q.y + azar(-18, 18), 30, ['#fff', '#ffb35a', '#ff5a4d', '#8a93a3'], 320); nota(70, 0, .3, .25, 'square'); soplido();
+  if (s.aguanta <= 0) { // cae la máquina y con ella todos los que quedaban
+    DU.soldados.forEach((o, i) => { o.cae = .001; o.apunta = 0; o.giro = i % 2 ? 1 : -1; }); DU.caidos = NIVELES[DU.nivel].total; DU.rayos.forEach(o => { o.fuera = true; }); DU.tiembla = DU.t + 1.2; nota(38, 0, 1.4, .4, 'triangle'); navigator.vibrate?.([90, 40, 140]);
+  }
+  marcadorDuelo();
+}
 // Por dónde va a llegarte: a la altura del pecho y los brazos, y nunca donde ya tenés el sable (dejarlo quieto no alcanza).
 function blanco() {
   const medio = OJOS.ancho * .4, sx = E.punta ? (E.x + E.punta.x) / 2 : W / 2, y = H * azar(.44, .68); let a;
@@ -107,6 +135,7 @@ const cerca = p => { const l = p.x > W / 2 ? -1 : 1; return { x: p.x + l * azar(
 function objetivos() {
   const T = NIVELES[DU.nivel].llega, o = [];
   for (const s of DU.soldados) if (s.apunta && !s.cae) { const v = s.tipo === JEFE ? 0 : T; o.push({ ...s.va, falta: s.apunta + v, total: s.previa + v, boca: lugar(s).boca, jefe: !v }); }
+  for (const s of DU.soldados) if (s.tiros && !s.cae) for (const t of s.tiros) o.push({ ...t.va, falta: t.apunta + T, total: t.previa + T, boca: lugar(s).bocas[t.canon] });
   for (const r of DU.rayos) if (!r.vuelve) o.push({ ...r.en, falta: r.T - r.t, total: r.previa + r.T, boca: r.de, rayo: r });
   return o.sort((a, b) => a.falta - b.falta);
 }
@@ -125,12 +154,16 @@ function avanzarDuelo(dt) {
   DU.baja += ((armado ? 1 : 0) - DU.baja) * Math.min(1, dt * 6); // el montículo del sable baja para dejar ver el campo
   // la mirada acompaña apenas al sable: ese corrimiento da profundidad
   const golpe = !calmo && DU.dolor > DU.t ? (DU.dolor - DU.t) * .16 : 0;
-  OJOS.x += ((armado && !calmo ? (E.x / W - .5) * .22 : 0) - OJOS.x) * Math.min(1, dt * 5); OJOS.y = 1.62 + (calmo ? 0 : Math.sin(DU.t * 1.3) * .008) + Math.sin(DU.t * 60) * golpe * .4;
+  OJOS.x += ((armado && !calmo ? (E.x / W - .5) * .22 : 0) - OJOS.x) * Math.min(1, dt * 5); OJOS.y = 1.62 + (calmo ? 0 : Math.sin(DU.t * 1.3) * .008) + Math.sin(DU.t * 60) * golpe * .4 + (!calmo && DU.tiembla > DU.t ? Math.sin(DU.t * 70) * .018 : 0);
   const manda = jefe() || tocaJefe(); // con el soldado de la nieve en juego, los demás no disparan
   if (pelea && !jefe() && tocaJefe() && !DU.rayos.length && !objetivos().length) salirJefe();
-  if (pelea && !manda && DU.faltan > faltanJefes() && DU.soldados.filter(s => !s.cae).length < n.juntos && DU.soldados.length < PUESTOS.length - 1 && DU.t > DU.sale) aparecer();
+  if (pelea && !manda && DU.faltan > faltanJefes() && DU.soldados.filter(s => !s.cae).length < n.juntos && DU.soldados.length < PUESTOS.length - 2 && DU.t > DU.sale) aparecer();
   for (const s of DU.soldados) {
-    s.vida += dt; if (s.cae) { s.cae += dt; continue; }
+    s.vida += dt; if (s.cae) {
+      if (s.tipo === MAQUINA && Math.random() < dt * 14) { const l = lugar(s), q = proy(l.x + azar(-.35, .35) * l.w, l.pie + azar(.3, .9) * l.h, l.d); chispear(q.x, q.y, 16, ['#fff', '#ffd27a', '#ff8a3a', '#ff4a2a'], 300); nota(azar(50, 80), 0, .3, .2, 'triangle'); }
+      s.cae += dt * (s.tipo === MAQUINA ? .45 : 1); continue;
+    }
+    if (s.tipo === MAQUINA) { if (!DU.fin) avanzarMaquina(s, dt, armado); else s.tiros = []; continue; }
     if (s.tipo === JEFE) {
       if (DU.fin) { if (s.sostiene) { s.sostiene = null; zumbar(0); } }
       else if (s.sostiene) sostener(s, dt);
@@ -183,12 +216,14 @@ function devolver(r, c, u, n) {
     const l = lugar(s).pecho, q = proy(l.x, l.y, l.d), dx = q.x - c.x, dy = q.y - c.y, m = Math.hypot(dx, dy) || 1;
     const a = Math.acos(Math.max(-1, Math.min(1, (vx * dx + vy * dy) / (f * m)))) * 180 / Math.PI / (n.angulo + 1600 / m); if (a < menor) { menor = a; mejor = s; }
   }
+  if (r.quien.tipo === MAQUINA && !r.quien.cae) mejor = r.quien;
   mejor ||= vivos.includes(r.quien) ? r.quien : vivos[0] || null; // sin golpe claro hacia nadie, vuelve al que tiró
   const g = f || 1, m = Math.hypot(vx / g * .5, vy / g * .5, 1); r.vuelve = true; if (DU.leccion > 0) DU.leccion--; r.va = mejor; r.p.d = Math.max(PLANO, r.p.d); r.dir = { x: vx / g * .5 / m, y: -vy / g * .5 / m, d: 1 / m };
   chispear(c.x, c.y, 18, ['#fff', '#ff5a4d', SABLES[sable].c], 340); DU.choque = DU.t;
   sonar('corta', .55) || soplido(); sonarLaser(.09, 2200); libre = performance.now() + 300; navigator.vibrate?.(22);
 }
 function bajar1(r) {
+  if (r.va.tipo === MAQUINA) return golpearMaquina(r);
   const s = r.va, l = lugar(s).pecho, q = proy(l.x, l.y, l.d); r.fuera = true; s.cae = .001; s.apunta = 0; s.giro = r.dir.x < 0 ? -1 : 1; DU.caidos++;
   chispear(q.x, q.y, 24, ['#fff', '#ffb35a', '#ff5a4d'], 1500 / l.d); soplido(); nota(110, 0, .22, .16, 'triangle'); marcadorDuelo();
 }
@@ -207,12 +242,12 @@ function dibujarDuelo(dt) {
 // Cada tiro muestra una mira desde el arma hasta un círculo: ahí va el sable. El centro se llena hasta que llega el láser.
 // Rojo = falta cubrirlo; color del sable = está bien puesto y va a volver.
 function dibujarBlancos() {
-  const R = 38, lista = objetivos(), color = SABLES[sable].c;
+  const con = NIVELES[DU.nivel].circulos, R = con ? 38 : 0, lista = objetivos(), color = SABLES[sable].c;
   for (let i = lista.length - 1; i >= 0; i--) { // el más urgente se dibuja último, arriba de los demás
     const o = lista[i], b = proy(o.boca.x, o.boca.y, o.boca.d), ok = cubre(o), c = ok ? color : '#ff2a1c', k = Math.max(0, Math.min(1, 1 - o.falta / o.total)), a = i ? .5 : 1;
     const dx = o.x - b.x, dy = o.y - b.y, m = Math.hypot(dx, dy) || 1, nx = -dy / m, ny = dx / m, fx2 = o.x - dx / m * R, fy2 = o.y - dy / m * R;
-    if (m > R) { x.globalAlpha = a * .55; x.fillStyle = c; x.beginPath(); x.moveTo(b.x, b.y); x.lineTo(fx2 + nx * 5, fy2 + ny * 5); x.lineTo(fx2 - nx * 5, fy2 - ny * 5); x.fill(); }
-    circulo(o, R, c, k, a);
+    if (m > R) { x.globalAlpha = a * (con ? .55 : .9); x.fillStyle = c; x.beginPath(); x.moveTo(b.x, b.y); x.lineTo(fx2 + nx * 5, fy2 + ny * 5); x.lineTo(fx2 - nx * 5, fy2 - ny * 5); x.fill(); }
+    if (con) circulo(o, R, c, k, a);
     if (o.jefe) letrero('Sostené el sable acá', o, R); else if (!i && DU.leccion > 0 && !ok) letrero('Poné el sable acá', o, R);
   }
 }
@@ -230,9 +265,9 @@ function escribir([t, o, R]) {
 // Láser sostenido: haz continuo hasta el círculo y un aro que se completa mientras aguantás.
 function dibujarSostenido(s) {
   const q = s.sostiene, blancoS = s.va, tapa = q.ok && E.punta, o = tapa ? enHoja(s.va) : s.va, R = 38, l = lugar(s).boca, b = proy(l.x, l.y, l.d), c = q.ok ? SABLES[sable].c : '#ff2a1c', dx = o.x - b.x, dy = o.y - b.y, m = Math.hypot(dx, dy) || 1, nx = -dy / m, ny = dx / m, late = calmo ? 1 : 1 + Math.sin(q.t * 47) * .12;
-  if (!tapa) circulo(o, R, c, 1, 1);
+  if (!tapa && NIVELES[DU.nivel].circulos) circulo(o, R, c, 1, 1);
   for (const [col, a, g] of [['#ff2a1c', .28, 30], ['#ff2a1c', .9, 15], ['#fff', 1, 7]]) { const e = g * late, i = Math.max(1.5, e * .22); x.globalAlpha = a; x.fillStyle = col; x.beginPath(); x.moveTo(b.x + nx * i, b.y + ny * i); x.lineTo(o.x + nx * e, o.y + ny * e); x.arc(o.x, o.y, e, Math.atan2(ny, nx), Math.atan2(-ny, -nx), true); x.lineTo(b.x - nx * i, b.y - ny * i); x.fill(); }
-  x.globalAlpha = 1; x.lineCap = 'butt'; x.lineWidth = 12; x.strokeStyle = '#0b1626b0'; x.beginPath(); x.arc(blancoS.x, blancoS.y, R + 12, 0, 7); x.stroke();
+  x.globalAlpha = 1; x.lineCap = 'butt'; x.lineWidth = 12; x.strokeStyle = '#0b1626b0'; x.beginPath(); x.arc(blancoS.x, blancoS.y, R + 12, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, q.junta / AGUANTE[s.vez ? 1 : 0])); x.stroke();
   x.lineWidth = 8; x.strokeStyle = SABLES[sable].c; x.beginPath(); x.arc(blancoS.x, blancoS.y, R + 12, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, q.junta / AGUANTE[s.vez ? 1 : 0])); x.stroke();
   letrero(q.ok ? '¡Aguantá!' : 'Sostené el sable acá', blancoS, R + 14);
   if (q.mal > 0) { const g = x.createRadialGradient(W / 2, H / 2, H * .2, W / 2, H / 2, H * .7); g.addColorStop(0, '#e01b2400'); g.addColorStop(1, '#e01b24'); x.globalAlpha = q.mal / QUEMA * .6; x.fillStyle = g; x.fillRect(0, 0, W, H); x.globalAlpha = 1; } // avisa antes de sacarte la vida
@@ -253,5 +288,5 @@ function cartelDuelo() { // va encima de todo
   if (cartelito) { escribir(cartelito); cartelito = null; }
   x.textAlign = 'center'; x.fillStyle = '#fff'; x.shadowColor = '#04101f'; x.shadowBlur = 8 * D;
   if (DU.cartel > DU.t && !DU.fin) { x.globalAlpha = Math.min(1, (DU.cartel - DU.t) * 3); x.font = '700 58px Barlow,sans-serif'; x.fillText(`Nivel ${DU.nivel + 1}`, W / 2, H * .3); x.globalAlpha = 1; }
-  x.shadowBlur = 0; x.fillStyle = '#12263f'; x.font = '700 19px Barlow,sans-serif'; x.fillText(!E.mano ? 'Agarrá el sable' : jefe() ? 'Aguantá el láser con el sable' : 'Poné el sable en el círculo rojo', W / 2, H - 14 - bajo);
+  x.shadowBlur = 0; x.fillStyle = '#12263f'; x.font = '700 19px Barlow,sans-serif'; x.fillText(!E.mano ? 'Agarrá el sable' : DU.caidos >= NIVELES[DU.nivel].total ? '' : jefe() ? (jefe().tipo === MAQUINA ? 'Cubrí una línea y después la otra' : 'Aguantá el láser con el sable') : NIVELES[DU.nivel].circulos ? 'Poné el sable en el círculo rojo' : 'Poné el sable donde termina la línea', W / 2, H - 14 - bajo);
 }

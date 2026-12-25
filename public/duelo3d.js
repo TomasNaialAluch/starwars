@@ -40,7 +40,7 @@ export function crear() {
   /* ---------- soldados ---------- */
   const texturas = TROPA.map(t => { const x3 = new T.Texture(t.img); x3.colorSpace = T.SRGBColorSpace; x3.anisotropy = 4; const usar = () => { x3.needsUpdate = true; }; if (t.img.complete && t.img.naturalWidth) usar(); else t.img.addEventListener('load', usar); return x3; });
   const lamina = new T.PlaneGeometry(1, 1); lamina.translate(0, .5, 0); // apoyada en los pies
-  const tropa = PUESTOS.map(() => { const m = new T.Mesh(lamina, new T.MeshBasicMaterial({ map: texturas[0], transparent: true, alphaTest: .06 })); m.visible = false; mundo.add(m); return m; });
+  const tropa = PUESTOS.map(p => { const m = new T.Mesh(lamina, new T.MeshBasicMaterial({ map: texturas[0], transparent: true, alphaTest: .06, fog: !p.maquina })); m.visible = false; mundo.add(m); return m; });
   const brillo = (c, o = 1) => new T.SpriteMaterial({ map: halo, color: c, blending: T.AdditiveBlending, transparent: true, depthWrite: false, opacity: o, fog: false });
   const bocas = PUESTOS.map(() => { const g = new T.Group(), a = new T.Sprite(brillo(0xff3020)), b = new T.Sprite(brillo(0xffffff)); g.add(a, b); g.visible = false; mundo.add(g); return g; });
 
@@ -69,19 +69,19 @@ export function crear() {
     const d = 90, px = d / OJOS.f, alto = Math.max(OJOS.hor * 1.12 / FOTO_HORIZONTE, W * 1.15 * 864 / 1536), ancho = alto * 1536 / 864; // la foto llega justo hasta el horizonte
     cielo.scale.set(ancho * px, alto * px, 1); cielo.position.set(Math.max(-(ancho - W) / 2 * .95, Math.min((ancho - W) / 2 * .95, ancho * .02)) * px, 1.62 + (FOTO_HORIZONTE - .5) * alto * px, -d);
     bruma.position.set(0, 1.55, -30); bruma.scale.set(W * 1.4 * 30 / OJOS.f, H * .17 * 30 / OJOS.f, 1);
-    PUESTOS.forEach((p, i) => { montes[i].position.set(puestoX(p), -.05, -(p.d - .42)); montes[i].scale.set(p.jefe ? 1.05 : .72, .36, .4); });
+    PUESTOS.forEach((p, i) => { montes[i].position.set(puestoX(p), -.05, -(p.d - .42)); montes[i].scale.set(p.maquina ? 3.6 : p.jefe ? 1.05 : .72, p.maquina ? .42 : .36, p.maquina ? 1 : .4); });
   }
 
   function pintar(dt) {
     ojo.position.set(OJOS.x, OJOS.y, 0);
-    luzTiro.intensity = 0; PUESTOS.forEach((p, i) => { if (p.jefe) montes[i].visible = !!NIVELES[DU.nivel].jefes; });
+    luzTiro.intensity = 0; PUESTOS.forEach((p, i) => { if (p.jefe) montes[i].visible = !!NIVELES[DU.nivel].jefes && !!p.maquina === !!NIVELES[DU.nivel].maquina; });
     tropa.forEach(m => { m.visible = false; }); bocas.forEach(b => { b.visible = false; });
     for (const s of DU.soldados) {
       const m = tropa[s.puesto], l = lugar(s), mat = m.material; m.visible = true; mat.map = texturas[s.tipo]; m.scale.set(l.w, l.h, 1);
       const c = s.cae, culata = Math.max(0, 1 - (DU.t - s.tiro) / .16); m.position.set(l.x + c * .3 * (s.giro || 0), l.pie, -l.d - culata * .1 - c * .5); // retrocede al tirar
-      m.rotation.set(c ? -Math.min(1.45, c * c * 7) : 0, 0, c ? -s.giro * Math.min(.5, c) : 0); mat.opacity = c ? Math.max(0, Math.min(1, (1 - c) * 2.5)) : 1;
-      const tono = c && c < .12 ? 2.4 : s.tipo === JEFE ? 1.12 : Math.max(.62, .95 - l.d * .02); mat.color.setRGB(tono * 1.08, tono * .98, tono * 1.04);
-      const carga = s.apunta ? 1 - Math.min(1, s.apunta / s.previa) : 0, e = Math.max(carga * .34, culata * .85);
+      const maq = s.tipo === MAQUINA; m.rotation.set(c && !maq ? -Math.min(1.45, c * c * 7) : 0, 0, c ? -s.giro * Math.min(.5, c * (maq ? .35 : 1)) : 0); mat.opacity = maq && !c ? Math.min(1, llegada(s) * 1.3) : c ? Math.max(0, Math.min(1, (1 - c) * 2.5)) : 1;
+      const tono = c && c < .12 ? 2.4 : maq ? (DU.t - (s.golpe ?? -9) < .1 ? 2.2 : .8) : s.tipo === JEFE ? 1.12 : Math.max(.62, .95 - l.d * .02); mat.color.setRGB(tono * 1.08, tono * .98, tono * 1.04);
+      const carga = s.apunta ? 1 - Math.min(1, s.apunta / s.previa) : 0, e = Math.max(carga * .34, culata * .85) * (maq ? 2.4 : 1);
       if (e > .02 && !c) { const b = bocas[s.puesto]; b.visible = true; b.position.set(l.boca.x, l.boca.y, -l.boca.d); b.children[0].scale.setScalar(e + .1); b.children[1].scale.setScalar(e * .4); if (culata > 0) { luzTiro.position.set(l.boca.x, l.boca.y, -l.boca.d + .5); luzTiro.intensity = culata * (s.tipo === JEFE ? 5 : 14); } }
     }
     rayos.forEach((q, i) => {
